@@ -565,6 +565,12 @@ def sync_messages(snap, con, names, lookback_days=10) -> tuple[dict, set]:
     if max_rowid < last_rowid:
         log(f"  Messages database looks new/rebuilt (max ROWID {max_rowid} < {last_rowid}); full rescan")
         last_rowid = 0
+    # One-time full backfill (2026-12-01): re-read every message so messages whose chat was deleted
+    # from Messages (no chat_message_join row) get filed under that person's 1:1 conversation.
+    relink_pending = meta_get(con, "orphan_relink_v1", "") != "done"
+    if relink_pending:
+        log("  One-time full rescan: re-linking messages whose chat was deleted from Messages")
+        last_rowid = 0
     since_ns = dt_to_apple_ns(now() - dt.timedelta(days=lookback_days))
     where = "m.ROWID > ? OR m.date > ?"
     params = [last_rowid, since_ns]
@@ -579,6 +585,33 @@ def sync_messages(snap, con, names, lookback_days=10) -> tuple[dict, set]:
     att_count = dict(snap.execute(
         "SELECT message_id, COUNT(*) FROM message_attachment_join GROUP BY message_id").fetchall())
     folders = dict(con.execute("SELECT chat_guid, folder FROM conversations").fetchall())
+    # handle -> its 1:1 conversation (archive keeps chats Messages has since deleted).
+    one2one = {}
+    for cg, parts, kind in con.execute("SELECT chat_guid, participants, kind FROM conversations"):
+        try:
+            hs = [p["handle"] for p in json.loads(parts or "[]")]
+        except (ValueError, TypeError, KeyError):
+            continue
+        if kind != "group" and len(hs) == 1:
+            one2one.setdefault(hs[0], cg)
+
+    def chat_for_handle(h):
+        """1:1 conversation for an orphaned message's handle; creates one if the chat is gone."""
+        if not h:
+            return None
+        if h in one2one:
+            return one2one[h]
+        cg = f"orphan;-;{h}"
+        kind, name, folder = derive_conversation(cg, h, 45, None, [h], names)
+        con.execute("""INSERT INTO conversations(chat_guid, chat_identifier, name, kind, service,
+                participants, folder, updated_at) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(chat_guid) DO NOTHING""",
+                    (cg, h, name, kind, None,
+                     json.dumps([{"handle": h, "name": resolve_name(h, names)}], ensure_ascii=False),
+                     folder, iso(now())))
+        one2one[h] = cg
+        folders[cg] = folder
+        return cg
+
     sql = f"""SELECT m.ROWID, m.guid, m.text, {opt('attributedBody')}, m.is_from_me, m.date,
                      h.id, m.service, {opt('item_type')}, {opt('thread_originator_guid')},
                      {opt('associated_message_type')}, {opt('associated_message_guid')},
@@ -592,10 +625,10 @@ def sync_messages(snap, con, names, lookback_days=10) -> tuple[dict, set]:
     guids = [r[1] for r in batch]
     for i in range(0, len(guids), 900):
         chunk = guids[i:i + 900]
-        for g, t, e, u in con.execute(
-                f"SELECT guid, text, edited, unsent FROM messages WHERE guid IN ({','.join('?' * len(chunk))})",
+        for g, t, e, u, cg in con.execute(
+                f"SELECT guid, text, edited, unsent, chat_guid FROM messages WHERE guid IN ({','.join('?' * len(chunk))})",
                 chunk):
-            existing[g] = (t, e, u)
+            existing[g] = ((t, e, u), cg)
     with con:
         for (rowid, guid, text, body, from_me, date, handle, service, item_type, thread,
              assoc_type, assoc_guid, assoc_emoji, d_edit, d_retract) in batch:
@@ -609,14 +642,14 @@ def sync_messages(snap, con, names, lookback_days=10) -> tuple[dict, set]:
                 reaction_to = re.sub(r"^(p:\d+/|bp:)", "", assoc_guid or "")
             edited = 1 if (d_edit or 0) > 0 else 0
             unsent = 1 if (d_retract or 0) > 0 else 0
-            chat_guid = chat_of.get(rowid)
+            chat_guid = chat_of.get(rowid) or chat_for_handle(handle)
             t = apple_to_dt(date)
             sender_handle = None if from_me else handle
             sender = "Me" if from_me else (resolve_name(handle or "", names) or handle or "unknown")
             prev = existing.get(guid)
             if prev is None:
                 new += 1
-            elif prev == (txt, edited, unsent):
+            elif prev[0] == (txt, edited, unsent) and (prev[1] or not chat_guid):
                 continue
             else:
                 changed += 1
@@ -634,6 +667,19 @@ def sync_messages(snap, con, names, lookback_days=10) -> tuple[dict, set]:
             if t:
                 touched.add((folders.get(chat_guid, "other/unknown"), f"{t:%Y-%m}", f"{t:%Y-%m-%d}"))
         meta_set(con, "last_source_rowid", max_rowid)
+        if relink_pending:
+            # Messages no longer in Messages at all: file inbound ones by sender handle.
+            relinked = 0
+            for g, h, sent in con.execute("""SELECT guid, sender_handle, sent_at FROM messages
+                                             WHERE chat_guid IS NULL AND sender_handle IS NOT NULL""").fetchall():
+                cg = chat_for_handle(h)
+                con.execute("UPDATE messages SET chat_guid=?, updated_at=? WHERE guid=?", (cg, stamp, g))
+                relinked += 1
+                if sent:
+                    touched.add((folders.get(cg, "other/unknown"), sent[:7], sent[:10]))
+            log(f"  Re-linked {relinked} archived messages from deleted chats by sender")
+            meta_set(con, "orphan_relink_v1", "done")
+            meta_set(con, "markdown_full_rebuild", "1")
         # Conversation rollups.
         con.execute("""UPDATE conversations SET
             message_count=(SELECT COUNT(*) FROM messages m WHERE m.chat_guid=conversations.chat_guid AND m.reaction IS NULL),

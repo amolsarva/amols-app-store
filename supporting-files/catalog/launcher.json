@@ -125,6 +125,13 @@
     "long": "Chrome extension for joining a Meet while a sidecar tab handles audio, intros, or presentation work.",
     "status": "public"
   },
+  "memory-optimizer": {
+    "entry": "memory-optimizer.sh",
+    "icon": "🧠",
+    "short": "Why is my Mac out of RAM and disk?",
+    "long": "Read-only health report: RAM size, swap, compressed memory, the loginwindow leak, out-of-memory kills, background jobs macOS flagged for CPU, sleep blockers, beta-OS leftovers, and the biggest caches and folders, ending in a ranked to-do list. 'clean' lists safe caches; 'clean --go' moves them to the Trash. Never deletes permanently, never quits apps, no sudo.",
+    "status": "public"
+  },
   "pdf-to-xls": {
     "entry": "pdftoxls.sh",
     "icon": "📄",

@@ -1,0 +1,27 @@
+{
+  "name": "Amol's Mac Memory Optimizer",
+  "icon": "🧠",
+  "section": "Keeping the machine healthy",
+  "kind": "mac-script",
+  "status": "public",
+  "featured": false,
+  "category": "monitoring",
+  "tags": [
+    "mac-tool",
+    "memory",
+    "ram",
+    "disk",
+    "swap",
+    "cleanup"
+  ],
+  "color": "linear-gradient(135deg, #7ad7f0, #b993ff)",
+  "summary": "Explains why a Mac keeps running out of RAM and disk (swap, leaks, memory kills, noisy background jobs, beta leftovers) and moves safe caches to the Trash.",
+  "story": "My 8 GB MacBook Pro kept choking while a MacBook Air sailed along. The answer was a pile of small things: a leaking loginwindow, a beta OS hoarding disk, three AI apps and a browser fighting over RAM. This runs that whole investigation in one go and tells me what to do, in order.",
+  "launcher": {
+    "entry": "memory-optimizer.sh",
+    "short": "Why is my Mac out of RAM and disk?",
+    "long": "Read-only health report: RAM size, swap, compressed memory, the loginwindow leak, out-of-memory kills, background jobs macOS flagged for CPU, sleep blockers, beta-OS leftovers, and the biggest caches and folders, ending in a ranked to-do list. 'clean' lists safe caches; 'clean --go' moves them to the Trash. Never deletes permanently, never quits apps, no sudo."
+  },
+  "store_path": "memory-optimizer/memory-optimizer.sh",
+  "added": "2026-12-08"
+}

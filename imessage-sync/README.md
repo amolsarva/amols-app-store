@@ -75,3 +75,7 @@ Nothing leaves your Mac except through your own iCloud Drive, if the archive sit
 No network calls. Read-only access to Messages: it never changes or deletes anything in the Messages app.
 
 Requirements: macOS 13+, Python 3.9+ (built in with Command Line Tools). ffmpeg is optional (smaller videos).
+
+
+## Coverage
+Every chat and every message in Messages is archived: no allowlist, no service/chat-type filter, no date cutoff (iMessage, SMS, RCS, groups, email handles and short codes all included). Messages whose chat was later deleted from Messages are filed under that person's 1:1 conversation by handle (re-linked once on 2026-12-01 via a one-time full rescan; meta key `orphan_relink_v1`). The archive can only hold what this Mac's Messages has: history that lives only on the iPhone (Messages in iCloud off, or older than the Mac's copy) is not captured.

@@ -69,7 +69,10 @@ if [[ $GO -eq 0 ]]; then
 fi
 
 step "5. Commit + push amols-app-store"
-git add -A
+for lock in "$REPO/.git/index.lock" "$SITE/.git/index.lock"; do
+  [[ -e "$lock" ]] && ! pgrep -qx git && die "leftover git lock: $lock (no git is running; remove it with: rm \"$lock\", then re-run)"
+done
+git add -A || die "git add failed (nothing was committed or pushed)"
 "$PY" "$HERE/build_catalog.py" --leaks >/dev/null || die "private files got staged; aborting"
 if ! git diff --cached --quiet; then
   git commit -q -m "${RELEASE_MSG:-Publish App Store catalog ($(date +%F))}" || die "commit failed (the global pre-commit secret hook may have blocked it; read its message)"
@@ -90,9 +93,9 @@ cat > "$SITE/amols-scripts.html" <<'HTML'
 HTML
 (
   cd "$SITE" || exit 1
-  git add scripts.html amols-scripts.html
+  git add scripts.html amols-scripts.html || exit 1
   # published artifacts (Backstage dmg + update feed, extension zips), copied in by deps.py artifacts
-  [[ -d downloads ]] && git add -A downloads
+  if [[ -d downloads ]]; then git add -A downloads || exit 1; fi
   git diff --cached --quiet || git commit -q -m "Update App Store page and downloads from amols-app-store ($(date +%F))" || exit 1
   true
 ) || die "website push failed (check: git -C \"$SITE\" fsck)"
