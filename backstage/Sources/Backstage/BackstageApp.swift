@@ -4,6 +4,7 @@ import SwiftUI
 struct BackstageApp: App {
     @StateObject private var store = JobStore()
     @StateObject private var updater = Updater()
+    @StateObject private var catalog = AppCatalog()
 
     init() {
         // `Backstage --setup` prints the new-Mac checklist (from setup.json) and exits.
@@ -33,12 +34,12 @@ struct BackstageApp: App {
     }
 
     var body: some Scene {
-        Window("Backstage", id: "dashboard") {
-            DashboardView().environmentObject(store).environmentObject(updater)
+        Window("Backstage · Amol's Mac App Store", id: "dashboard") {
+            DashboardView().environmentObject(store).environmentObject(updater).environmentObject(catalog)
         }
 
         MenuBarExtra {
-            MenuBarView().environmentObject(store).environmentObject(updater)
+            MenuBarView().environmentObject(store).environmentObject(updater).environmentObject(catalog)
         } label: {
             let health = store.worstHealth
             if store.problemCount > 0 {

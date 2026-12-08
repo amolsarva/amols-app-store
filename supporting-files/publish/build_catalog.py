@@ -153,6 +153,58 @@ def store_block(tools) -> str:
     return f"    const apps = {apps};\n    const categories = {cats};"
 
 
+# ── Backstage store feed ─────────────────────────────────────────────────────
+STORE_REPO_URL = "https://github.com/amolsarva/amols-app-store"
+
+
+def store_feed(tools) -> dict:
+    """What Backstage's App Store section shows: every public app, with its kind, links and local entry.
+    Published as amolsarva.com/downloads/store.json; Backstage on a Mac with the iCloud source reads the
+    local copy (supporting-files/catalog/store.json) first."""
+    by_id = {(t.get("id") or t["folder"]): t for t in tools}
+    items = []
+    for a in store_apps(tools):
+        t = by_id.get(a["id"], {})
+        kind = t.get("kind") or "mac-script"
+        own_repo = kind == "external-repo"   # Mac tools that live in their own repos (nested in mac-scripts)
+        if own_repo:
+            kind = "mac-script"
+        if kind not in ("mac-script", "chrome-extension", "web-app"):
+            kind = "web-app" if not t.get("_tracked") else "mac-script"
+        slug, path = a["slug"], a["path"]
+        info = a.get("repoUrl") or f"{STORE_REPO_URL}/tree/main/{slug}"
+        if a.get("liveUrl"):
+            get = a["liveUrl"]
+        elif a.get("repoUrl"):
+            get = a["repoUrl"]
+        elif path.startswith("downloads/"):
+            get = f"https://amolsarva.com/{path}"
+        elif path.endswith("/"):
+            get = info
+        else:
+            get = f"https://raw.githubusercontent.com/amolsarva/amols-app-store/main/{path}"
+        item = {k: a[k] for k in ("id", "name", "icon", "summary", "story", "category") if a.get(k) is not None}
+        item.update({"kind": kind, "section": t.get("section", "Other"), "infoUrl": info, "getUrl": get,
+                     "getLabel": a.get("getLabel") or ("Try" if kind == "web-app" else "Get")})
+        if a.get("liveUrl"):
+            item["liveUrl"] = a["liveUrl"]
+        if t.get("_tracked") or own_repo:
+            entry = (t.get("launcher") or {}).get("entry")
+            item["folder"] = t["folder"]
+            if entry:
+                item["entry"] = f"{t['folder']}/{entry}"
+        if a.get("featured"):
+            item["featured"] = True
+        if a.get("isNew"):
+            item["isNew"] = True
+        items.append(item)
+    return {"title": "Amol's Mac App Store", "site": LIVE_URL, "repo": STORE_REPO_URL, "apps": items}
+
+
+def store_feed_text(tools) -> str:
+    return json.dumps(store_feed(tools), indent=2, ensure_ascii=False) + "\n"
+
+
 # ── Launcher + announcements ─────────────────────────────────────────────────
 def launcher_catalog(tools) -> dict:
     out = {}
@@ -232,6 +284,9 @@ def check(tools) -> int:
     readme = README.read_text(encoding="utf-8")
     if readme_block(tools) not in readme:
         say("⚠️", "README.md tool tables are out of date (run build_catalog.py)")
+    sf = CATALOG_DIR / "store.json"
+    if not sf.exists() or sf.read_text(encoding="utf-8") != store_feed_text(tools):
+        say("⚠️", "catalog/store.json (Backstage's App Store feed) is out of date (run build_catalog.py)")
     if store_block(tools) not in STORE.read_text(encoding="utf-8"):
         say("⚠️", "scripts.html app list is out of date (run build_catalog.py)")
     # Git: unpushed work, private files about to go public
@@ -318,6 +373,7 @@ def main() -> int:
                                       "<!-- catalog:end -->", readme_block(tools)), encoding="utf-8")
     STORE.write_text(replace_between(STORE.read_text(encoding="utf-8"), "// catalog:start",
                                      "    // catalog:end", store_block(tools)), encoding="utf-8")
+    (CATALOG_DIR / "store.json").write_text(store_feed_text(tools), encoding="utf-8")
     (CATALOG_DIR / "launcher.json").write_text(json.dumps(launcher_catalog(tools), indent=2, ensure_ascii=False) + "\n",
                                                encoding="utf-8")
     made = announcements(tools)

@@ -14,6 +14,7 @@ func relative(_ d: Date?) -> String {
 }
 
 enum Selection: Hashable {
+    case store
     case overview
     case setup
     case discover
@@ -27,7 +28,7 @@ enum Selection: Hashable {
 
 struct DashboardView: View {
     @EnvironmentObject var store: JobStore
-    @State private var selection: Selection? = UserDefaults.standard.bool(forKey: "setupSeen") ? .overview : .setup
+    @State private var selection: Selection? = UserDefaults.standard.bool(forKey: "setupSeen") ? .store : .setup
     @State private var search = ""
 
     var filteredJobs: [Job] {
@@ -48,6 +49,7 @@ struct DashboardView: View {
     var body: some View {
         NavigationSplitView {
             List(selection: $selection) {
+                Label("App Store", systemImage: "bag").tag(Selection.store)
                 Label("Overview", systemImage: "square.grid.2x2").tag(Selection.overview)
                 Label(store.missingRequiredCount > 0 ? "New Mac setup (\(store.missingRequiredCount) to do)" : "New Mac setup",
                       systemImage: "checklist").tag(Selection.setup)
@@ -74,6 +76,7 @@ struct DashboardView: View {
                 }
             }
             .searchable(text: $search, placement: .sidebar)
+            .safeAreaInset(edge: .top) { BrandHeader() }
             .navigationSplitViewColumnWidth(min: 280, ideal: 330)
             .safeAreaInset(edge: .bottom) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -86,6 +89,7 @@ struct DashboardView: View {
             }
         } detail: {
             switch selection {
+            case .store: AppStoreView()
             case .setup: SetupView(select: { selection = $0 })
             case .discover: DiscoverView()
             case .recipes: RecipesListView(select: { selection = $0 })
@@ -117,6 +121,21 @@ struct DashboardView: View {
             selection = sel
             store.pendingSelection = nil
         }
+    }
+}
+
+/// Sidebar header: Backstage is the Mac app for Amol's Mac App Store.
+struct BrandHeader: View {
+    var body: some View {
+        HStack(spacing: 8) {
+            Text("🎛️").font(.title2)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Backstage").font(.headline)
+                Text(AppStoreBrand.name).font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+        }
+        .padding(.horizontal, 12).padding(.top, 6).padding(.bottom, 2)
     }
 }
 
@@ -850,7 +869,10 @@ struct MenuBarView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Backstage").font(.headline)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Backstage").font(.headline)
+                    Text(AppStoreBrand.name).font(.caption).foregroundStyle(.secondary)
+                }
                 Spacer()
                 if store.scanning { ProgressView().controlSize(.small) }
             }
@@ -889,7 +911,8 @@ struct MenuBarView: View {
             }
             Divider()
             HStack {
-                Button("Open command center") { open(.overview) }
+                Button("App Store") { open(.store) }
+                Button("Command center") { open(.overview) }
                 Button(store.missingRequiredCount > 0 ? "Setup (\(store.missingRequiredCount))" : "Setup") { open(.setup) }
                 Button("Refresh") { store.refresh() }
                 Spacer()

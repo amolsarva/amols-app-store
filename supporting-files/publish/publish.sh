@@ -85,6 +85,7 @@ step "6. Update amolsarva.com"
 git -C "$SITE" pull -q --rebase --autostash "$(git -C "$SITE" remote get-url origin | sed -E 's#^git@github.com:#https://github.com/#')" "$(git -C "$SITE" branch --show-current)" \
   || die "could not bring the website repo up to date (resolve in $SITE, then re-run)"
 cp supporting-files/scripts.html "$SITE/scripts.html"
+mkdir -p "$SITE/downloads" && cp supporting-files/catalog/store.json "$SITE/downloads/store.json"   # Backstage App Store feed
 "$PY" "$HERE/deps.py" artifacts >/dev/null || true   # re-copy downloads (the pull above may have reset them)
 cat > "$SITE/amols-scripts.html" <<'HTML'
 <!doctype html><meta charset="utf-8"><title>Amol's App Store</title>
