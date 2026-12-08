@@ -1329,6 +1329,169 @@ def run_source(args, source, fn):
     return 0
 
 
+# ─────────────────────────────── Google Drive copy ───────────────────────────────
+#
+# A compact copy of the archive for Google Drive (where AIs read it through the Drive connector):
+# all text (Markdown + messages.db), photos shrunk, documents/PDFs/voice notes as-is, no videos or
+# stickers. Built locally in STATE/drive/ (only changed files are redone), then `rclone copy`
+# (never deletes on Drive). Settings: archive/_sync/config.json "drive" (see DRIVE_DEFAULTS).
+
+DRIVE_DEFAULTS = {
+    "enabled": True,
+    "remote": "gdrive:ChatGPT resources/whatsapp-archive",   # rclone remote:path
+    "photo_max_px": 1280,      # longest side; 0 = copy photos as they are
+    "photo_quality": 60,       # JPEG quality for shrunk photos
+    "photos": True, "videos": False, "audio": True, "pdfs": True, "documents": True,
+    "stickers": False, "other": True,
+}
+DRIVE_DIR = os.path.join(STATE, "drive", "whatsapp-archive")
+
+
+def drive_settings(archive):
+    s = dict(DRIVE_DEFAULTS)
+    s.update(load_config(archive).get("drive") or {})
+    return s
+
+
+def _newer(src, dst):
+    try:
+        return os.stat(src).st_mtime > os.stat(dst).st_mtime + 1
+    except OSError:
+        return True
+
+
+def _shrink_photo(src, dst, max_px, quality):
+    """JPEG/PNG/HEIC → JPEG-in-place-name, longest side max_px, with sips (macOS). Falls back to a copy."""
+    ext = os.path.splitext(src)[1].lower()
+    if max_px and ext in (".jpg", ".jpeg") and shutil.which("sips"):
+        tmp = dst + ".part"
+        r = subprocess.run(["sips", "-Z", str(max_px), "-s", "format", "jpeg", "-s", "formatOptions", str(quality),
+                            src, "--out", tmp], capture_output=True)
+        if r.returncode == 0 and os.path.isfile(tmp):
+            if os.path.getsize(tmp) < os.path.getsize(src):
+                os.replace(tmp, dst)
+                return
+            os.remove(tmp)
+    shutil.copyfile(src, dst)
+
+
+def build_drive_copy(archive, out=DRIVE_DIR):
+    """Refresh the compact copy. Returns counts. Only new or changed files are processed."""
+    s = drive_settings(archive)
+    os.makedirs(out, exist_ok=True)
+    stats = {"text": 0, "photos": 0, "media": 0, "skipped_kinds": [k for k in
+             ("photos", "videos", "audio", "pdfs", "documents", "stickers", "other") if not s.get(k)]}
+    keep = set()
+    for root, dirs, files in os.walk(archive):
+        rel_root = os.path.relpath(root, archive)
+        parts = [] if rel_root == "." else rel_root.split(os.sep)
+        if parts and parts[0] == "_sync":
+            if len(parts) == 1:
+                dirs[:] = []           # status.json only; drops stay local
+            files = [f for f in files if f == "status.json"]
+        for f in files:
+            if f.startswith(".") or f.endswith((".part", "-wal", "-shm", "-journal")):
+                continue
+            src = os.path.join(root, f)
+            rel = os.path.normpath(os.path.join(rel_root, f))
+            if parts and parts[0] == "media":
+                kind = parts[1] if len(parts) > 1 else "other"
+                if not s.get(kind, True):
+                    continue
+            dst = os.path.join(out, rel)
+            keep.add(rel)
+            if not _newer(src, dst):
+                continue
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            if parts and parts[0] == "media" and parts[1:2] == ["photos"]:
+                _shrink_photo(src, dst, int(s.get("photo_max_px") or 0), int(s.get("photo_quality") or 60))
+                stats["photos"] += 1
+            elif f == "messages.db":
+                tmp = dst + ".part"
+                sqlite_snapshot(src, tmp)
+                c = sqlite3.connect(tmp)
+                c.execute("VACUUM")
+                c.close()
+                os.replace(tmp, dst)
+                stats["text"] += 1
+            else:
+                shutil.copyfile(src, dst)
+                stats["media" if parts and parts[0] == "media" else "text"] += 1
+    # drop local files that no longer belong (Drive itself is never pruned)
+    for root, _, files in os.walk(out):
+        for f in files:
+            rel = os.path.relpath(os.path.join(root, f), out)
+            if rel != "DRIVE_README.md" and rel not in keep:
+                os.remove(os.path.join(root, f))
+    left_out = ", ".join(stats["skipped_kinds"]) or "nothing"
+    write_if_changed(os.path.join(out, "DRIVE_README.md"),
+                     "# WhatsApp archive (compact Google Drive copy)\n\n"
+                     "A slimmed copy of the WhatsApp archive kept on Amol's Macs (`root/whatsapp-backups/archive`), "
+                     "refreshed by whatsapp-sync after each run. Start at `README.md`, then `INDEX.md`; SQL in "
+                     "`messages.db` (full-text table `messages_fts`, view `timeline`).\n\n"
+                     "Differences from the full archive: photos are shrunk to %spx; left out: %s "
+                     "(their rows and file names are still in `messages.db` and the Markdown, so you can see they "
+                     "existed). Files removed from the archive are not deleted here.\n"
+                     % (s.get("photo_max_px") or "full ", left_out))
+    size = sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(out) for f in fs)
+    stats["size_mb"] = round(size / 1e6, 1)
+    return stats
+
+
+def rclone_bin():
+    return shutil.which("rclone") or next((p for p in ("/opt/homebrew/bin/rclone", "/usr/local/bin/rclone")
+                                           if os.path.isfile(p)), None)
+
+
+def upload_drive(archive, out=DRIVE_DIR):
+    s = drive_settings(archive)
+    rc = rclone_bin()
+    if not rc:
+        raise RuntimeError("rclone isn't installed (run.sh drive-setup)")
+    remote = s["remote"]
+    name = remote.split(":", 1)[0] + ":"
+    remotes = subprocess.run([rc, "listremotes"], capture_output=True, text=True).stdout.split()
+    if name not in remotes:
+        raise RuntimeError("rclone has no '%s' remote yet (run.sh drive-setup)" % name)
+    r = subprocess.run([rc, "copy", out, remote, "--stats-one-line", "--stats", "0", "-v",
+                        "--exclude", "*.part"], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError("rclone copy failed: %s" % (r.stderr.strip().splitlines() or ["?"])[-1])
+    sent = len(re.findall(r": Copied \(", r.stderr))
+    return {"uploaded_files": sent, "remote": remote}
+
+
+def drive_step(archive, force=False):
+    """Build + upload when there's something new. Never raises (a Drive hiccup mustn't fail the sync)."""
+    s = drive_settings(archive)
+    if not s.get("enabled") and not force:
+        return None
+    if not is_primary(archive):
+        return None
+    try:
+        st = build_drive_copy(archive)
+        changed = st["text"] + st["photos"] + st["media"]
+        state = os.path.join(STATE, "drive", "last-upload")
+        if changed or force or not os.path.exists(state):
+            up = upload_drive(archive)
+            st.update(up)
+            with open(state, "w") as f:
+                f.write(now_iso())
+        log("drive: %s" % json.dumps(st))
+        return st
+    except Exception as e:
+        log("drive: skipped (%s)" % e)
+        return {"error": str(e)}
+
+
+def cmd_drive(args):
+    if args.build_only:
+        log("drive copy: %s → %s" % (json.dumps(build_drive_copy(ARCHIVE)), DRIVE_DIR))
+        return 0
+    st = drive_step(ARCHIVE, force=True)
+    return 1 if (st or {}).get("error") else 0
+
+
 def cmd_run(args):
     if args.scheduled:
         cfg = load_config(ARCHIVE)
@@ -1342,7 +1505,10 @@ def cmd_run(args):
             log("WhatsApp for Mac not set up here; merging drops only")
             finish(con, ARCHIVE)
             return 0
-    return run_source(args, "mac", lambda con: extract_mac(con, ARCHIVE))
+    rc = run_source(args, "mac", lambda con: extract_mac(con, ARCHIVE))
+    if rc == 0 and args.scheduled:
+        drive_step(ARCHIVE)
+    return rc
 
 
 def cmd_iphone(args):
@@ -1459,6 +1625,16 @@ def cmd_doctor(args):
           "writable: %s" % ARCHIVE, "can't write %s (Full Disk Access / Documents permission)" % ARCHIVE)
     cfg = load_config(ARCHIVE)
     print("  primary Mac: %s (this Mac: %s)" % (cfg.get("primary") or "not set", host_id()))
+    print("Google Drive copy")
+    ds = drive_settings(ARCHIVE)
+    rc = rclone_bin()
+    has_remote = bool(rc) and (ds["remote"].split(":", 1)[0] + ":") in subprocess.run(
+        [rc, "listremotes"], capture_output=True, text=True).stdout.split()
+    print("  %s rclone + remote → %s" % ("✅" if has_remote else "· ", ds["remote"]) +
+          ("" if has_remote else "   (run.sh drive-setup, one time)"))
+    last = os.path.join(STATE, "drive", "last-upload")
+    if os.path.exists(last):
+        print("  ✅ last upload %s" % open(last).read().strip())
     return 0 if ok else 1
 
 
@@ -1512,6 +1688,9 @@ def main(argv=None):
     p.add_argument("--no-render", action="store_true")
     p.set_defaults(fn=cmd_import)
     sub.add_parser("render", help="re-render the archive from the local database").set_defaults(fn=cmd_render)
+    p = sub.add_parser("drive", help="refresh the compact Google Drive copy and upload it (rclone)")
+    p.add_argument("--build-only", action="store_true", help="build the local compact copy, don't upload")
+    p.set_defaults(fn=cmd_drive)
     sub.add_parser("status").set_defaults(fn=cmd_status)
     sub.add_parser("doctor").set_defaults(fn=cmd_doctor)
     sub.add_parser("take-over", help="make this Mac the primary").set_defaults(fn=cmd_take_over)

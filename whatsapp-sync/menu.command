@@ -11,6 +11,7 @@ while true; do
   B) Plan B  from an existing Finder backup (no new backup)
   c) Plan C  link as a device (scan a QR code) → archive
   d) Plan D  import "Export Chat" files (drag them in)
+  g) Google Drive copy now (first time: sign in)
   s) search          o) open the archive      h) doctor (check everything)
   q) quit
 M
@@ -23,6 +24,7 @@ M
     d) read -r -p "  Drag the .zip/.txt files or a folder here, then Return: " f
        read -r -p "  Your name as it appears in the exports (Return to skip): " me
        eval "set -- $f"; if [[ -n "$me" ]]; then bash "$RUN" import "$@" --me "$me"; else bash "$RUN" import "$@"; fi ;;
+    g) bash "$RUN" drive-setup ;;
     s) read -r -p "  Search for: " w; [[ -n "$w" ]] && bash "$RUN" search "$w" ;;
     o) bash "$RUN" open ;;
     h) bash "$RUN" doctor ;;

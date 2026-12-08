@@ -49,6 +49,23 @@ plan, search and doctor, so anything that needs you (a QR code, a backup passwor
 | `status`, `doctor`, `open`, `render`, `take-over` | Health, checks, open INDEX.md, re-render, make this Mac primary |
 | `install`, `uninstall`, `grant` | The scheduled Plan A job and its permission |
 
+## Google Drive copy (compact)
+
+After each scheduled run the primary Mac refreshes a slim copy and uploads only what changed (rclone
+`copy`, never deletes) to **My Drive › ChatGPT resources › whatsapp-archive**, next to the iMessage archive,
+where AIs reach it through the Drive connector. It keeps all text (`messages.db`, Markdown), photos shrunk to
+1280 px, PDFs, documents and voice notes; videos and stickers stay on the Mac (about 120 MB instead of 270 MB
+in Dec 2026). One time per Mac: `run.sh drive-setup` (installs rclone, browser sign-in, first upload). Then
+`run.sh drive` any time. Change what goes in `archive/_sync/config.json` → `"drive"` (e.g. `"videos": true`,
+`"photo_max_px": 0`, `"remote": "gdrive:Some/Folder"`, `"enabled": false`).
+
+## Keeping it current without the phone
+
+Plan A **is** the diff: every 3 hours the job copies WhatsApp for Mac's database (seconds), adds only messages
+it hasn't seen, rewrites only changed files, then refreshes Drive. Plan B (iPhone backup) is a one-time
+catch-up for history the Mac app never had. Keep WhatsApp for Mac linked; WhatsApp unlinks devices whose phone
+has been offline for about two weeks.
+
 ## Where things go
 
 - Archive: `~/Documents/root/whatsapp-backups/archive/` (override: `WHATSAPP_SYNC_ARCHIVE`). Its own

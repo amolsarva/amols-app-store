@@ -196,6 +196,31 @@ class TestPlanAB(Base):
         self.assertEqual(self.con.execute("SELECT COUNT(*) FROM messages").fetchone()[0], 7)
 
 
+class TestDriveCopy(Base):
+    def test_compact_copy(self):
+        d = TestPlanAB.fixture(self)
+        TestPlanAB.ingest(self, d)
+        ws.render(self.con, self.archive)
+        vid = os.path.join(self.archive, "media", "videos", "2025", "clip.mp4")
+        os.makedirs(os.path.dirname(vid))
+        with open(vid, "wb") as f:
+            f.write(b"0" * 100)
+        drop = os.path.join(self.archive, "_sync", "drops")
+        os.makedirs(drop, exist_ok=True)
+        open(os.path.join(drop, "x.db"), "w").close()
+        out = os.path.join(self.tmp, "drive")
+        st = ws.build_drive_copy(self.archive, out)
+        self.assertGreater(st["text"], 3)
+        self.assertEqual(st["photos"], 1)
+        self.assertTrue(os.path.isfile(os.path.join(out, "messages.db")))
+        self.assertTrue(os.path.isfile(os.path.join(out, "INDEX.md")))
+        self.assertTrue(os.path.isfile(os.path.join(out, "DRIVE_README.md")))
+        self.assertFalse(os.path.exists(os.path.join(out, "media", "videos")))   # videos left out
+        self.assertFalse(os.path.exists(os.path.join(out, "_sync", "drops")))    # drops stay local
+        again = ws.build_drive_copy(self.archive, out)                          # nothing changed: nothing redone
+        self.assertEqual(again["text"] + again["photos"] + again["media"], 0)
+
+
 class TestPlanC(Base):
     def test_web_jsonl(self):
         wd = os.path.join(self.tmp, "web")

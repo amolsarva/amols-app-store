@@ -9,6 +9,8 @@
 #   run.sh web-import      import already-captured web history again
 #   run.sh import FILE…    Plan D: "Export chat" .zip/.txt files, or a folder of them [--me "My Name"]
 #   run.sh search WORDS    full-text search
+#   run.sh drive          refresh the compact Google Drive copy and upload it (also runs after each job)
+#   run.sh drive-setup    one time per Mac: rclone + Google Drive sign-in, then the first upload
 #   run.sh status | doctor | open | render | take-over
 #   run.sh setup           install everything optional (idevicebackup2, decrypter, web runtime, scheduled job)
 #   run.sh install | uninstall | grant     the every-3-hours Plan A job and its Full Disk Access helper
@@ -100,6 +102,14 @@ case "${1:-now}" in
   import)       shift; exec "$PY" "$SYNC" import "$@" ;;
   search)       shift; exec "$PY" "$SYNC" search "$@" ;;
   render)       exec "$PY" "$SYNC" render ;;
+  drive)        shift || true; exec "$PY" "$SYNC" drive "$@" ;;
+  drive-setup)  # one time per Mac: rclone + a Google Drive remote named "gdrive" (browser sign-in)
+                RC="$(command -v rclone || echo /opt/homebrew/bin/rclone)"
+                if [[ ! -x "$RC" ]]; then brew install rclone || { echo "brew install rclone failed"; exit 1; }; RC="$(command -v rclone)"; fi
+                if "$RC" listremotes | grep -qx 'gdrive:'; then echo "rclone remote gdrive: already set up"
+                else echo "==> A browser opens: sign in to the Google account that should hold the archive, then Allow."
+                     "$RC" config create gdrive drive scope=drive || { echo "rclone setup failed"; exit 1; }; fi
+                exec "$PY" "$SYNC" drive ;;
   status)       exec "$PY" "$SYNC" status ;;
   doctor)       "$PY" "$SYNC" doctor; rc=$?
                 if launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1; then echo "  ✅ scheduled job installed ($LABEL)"
@@ -126,6 +136,6 @@ case "${1:-now}" in
                 echo "==> 4/4 scheduled Plan A job + Full Disk Access helper"
                 bash "$REPO/install.sh"
                 echo; echo "Done. Next: run.sh (Plan A) · run.sh iphone (Plan B) · run.sh web (Plan C). Check: run.sh doctor" ;;
-  -h|--help|help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//' ;;
-  *)            echo "unknown command: $1"; sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 64 ;;
+  -h|--help|help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *)            echo "unknown command: $1"; sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 64 ;;
 esac
