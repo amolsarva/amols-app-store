@@ -22,6 +22,7 @@ struct BackstageApp: App {
             print("manifest:                \(Updater.manifestURL)")
             exit(0)
         }
+        // `Backstage --open "WhatsApp sync"` opens the app on that script's page (name or part of its path).
         // `Backstage --report` prints a plain-text health report and exits (useful for AIs and terminals).
         if CommandLine.arguments.contains("--report") {
             for job in Scanner.scanAll() where !job.isVendor || CommandLine.arguments.contains("--all") {

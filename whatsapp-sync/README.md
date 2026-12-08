@@ -33,7 +33,7 @@ decrypter (`iphone_backup_decrypt`, in a python-guard venv outside iCloud), the 
 
 Double-click `menu.command` (or Backstage ▸ **WhatsApp sync** ▸ Launch). It opens in Terminal with every
 plan, search and doctor, so anything that needs you (a QR code, a backup password, a file) can ask.
-`plan-b-iphone.command` and `plan-c-link.command` run one plan each (also in Backstage).
+Plan B (iPhone) and Plan C (QR link) are options b and c in the menu.
 
 ## Commands
 

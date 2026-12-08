@@ -9,7 +9,7 @@
 # Build products go to ~/Library/Caches (NOT iCloud) so thousands of build files don't sync.
 set -euo pipefail
 cd "$(dirname "$0")"
-VERSION="1.6"
+VERSION="1.7"
 SCRATCH="$HOME/Library/Caches/backstage-build"
 APP="${BACKSTAGE_APP_OVERRIDE:-$HOME/Applications/Backstage.app}"
 # Build number = newest source mtime; the app compares it with the source folder / latest.json to self-update.

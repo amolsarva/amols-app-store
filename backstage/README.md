@@ -32,6 +32,7 @@ or search the whole Mac for scripts you forgot you wrote.
 ./build.sh           # builds and installs ~/Applications/Backstage.app (Command Line Tools only, no Xcode)
 ./build.sh --pkg     # also builds an installer package for another Mac
 ~/Applications/Backstage.app/Contents/MacOS/Backstage --report   # plain-text health report (great for AIs)
+~/Applications/Backstage.app/Contents/MacOS/Backstage --open "WhatsApp sync"   # open straight to a tool's page
 ```
 
 Your notes and script shelf live in `scripts.json`, `job-notes.json` and `run-history.json` next to the
@@ -56,3 +57,7 @@ The one-time fix, from Terminal:
 ```bash
 sudo chown -R "$(whoami)":staff ~/Applications/Backstage.app
 ```
+
+## Tool pages
+
+Each tool in **My scripts** gets a page with its own colour and icon, big buttons (**Run now/Open**, **View results**, **Set up this Mac**, **Fix problems**; buttons a tool doesn't use are hidden), a live console while it runs, the background job that runs it automatically, its notes as a short list, and recent runs. Paths, custom arguments and source code sit under **Under the hood**. Everything editable (name, description, notes, what each button runs) is in **Customize**.

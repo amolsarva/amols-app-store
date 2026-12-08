@@ -11,6 +11,9 @@ final class JobStore: ObservableObject {
     @Published var notes: [String: JobNote] = [:]
     @Published var lastActionOutput: String = ""
     @Published var pendingSelection: Selection? = nil
+    /// `Backstage --open <name or path>` opens that script's page once the scripts have loaded.
+    private var openRequest: String? = CommandLine.arguments.firstIndex(of: "--open")
+        .flatMap { CommandLine.arguments.indices.contains($0 + 1) ? CommandLine.arguments[$0 + 1].lowercased() : nil }
 
     // Scripts
     @Published var scripts: [ScriptItem] = []
@@ -148,6 +151,13 @@ final class JobStore: ObservableObject {
             await MainActor.run {
                 self.scripts = items.map { i in
                     var i = i; i.lastRun = self.lastRun(of: i.path); return i
+                }
+                if let want = self.openRequest,
+                   let hit = self.trackedScripts.first(where: { $0.displayName.lowercased() == want })
+                          ?? self.trackedScripts.first(where: { $0.displayName.lowercased().contains(want)
+                                                                || $0.path.lowercased().contains(want) }) {
+                    self.openRequest = nil
+                    self.pendingSelection = .script(hit.path)
                 }
             }
         }
