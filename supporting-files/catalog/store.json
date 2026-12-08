@@ -80,6 +80,22 @@
       "featured": true
     },
     {
+      "id": "whatsapp-sync",
+      "name": "WhatsApp Sync",
+      "icon": "💬",
+      "summary": "Your WhatsApp history as a folder people and AIs can read: Markdown per person and per day, every attachment, a searchable database. From the Mac app, an iPhone backup, a linked device or chat exports.",
+      "story": "WhatsApp keeps your history on your phone and shows other devices only part of it. WhatsApp Sync gets in four ways (the Mac app, a full iPhone backup, a read-only linked device, or exported chats), merges them by message id, and keeps everything, even after you delete it in WhatsApp.",
+      "category": "storage",
+      "kind": "mac-script",
+      "section": "Messages: archive & backup",
+      "infoUrl": "https://github.com/amolsarva/amols-app-store/tree/main/whatsapp-sync",
+      "getUrl": "https://github.com/amolsarva/amols-app-store/tree/main/whatsapp-sync",
+      "getLabel": "Get",
+      "folder": "whatsapp-sync",
+      "entry": "whatsapp-sync/run.sh",
+      "isNew": true
+    },
+    {
       "id": "memory-optimizer",
       "name": "Amol's Mac Memory Optimizer",
       "icon": "🧠",
@@ -340,8 +356,8 @@
       "id": "backstage",
       "name": "Backstage",
       "icon": "🎛️",
-      "summary": "A menu-bar command center for everything running in the background on your Mac: LaunchAgents, cron, your own scripts, with run history and one-click repairs.",
-      "story": "Backstage lists every background job, explains what it does, spots crash loops and missing scripts, and runs your scripts with live output and history.",
+      "summary": "The Mac app for Amol's Mac App Store: browse and get every app (Mac tools, Chrome extensions, web apps) with a built-in browser, then run your scripts and keep every background job healthy from the menu bar.",
+      "story": "Backstage is the store, on your Mac. Pick a Mac tool and add it with one click, open a Chrome extension or web app right in the built-in browser, then run everything with live output and history. Behind the counter it still lists every background job, explains it, spots crash loops and missing scripts, and repairs them.",
       "category": "mac-tool",
       "kind": "mac-script",
       "section": "Keeping the machine healthy",

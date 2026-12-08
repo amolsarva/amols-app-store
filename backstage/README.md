@@ -1,6 +1,26 @@
-# 🎛️ Backstage
+# 🎛️ Backstage: Amol's Mac App Store, on your Mac
 
-**A command center for everything running behind your Mac's back.**
+**Get the apps, run them, and keep everything running behind your Mac's back healthy.**
+
+## The App Store (added 2026-12-08, v1.6)
+
+The first item in the sidebar, and where Backstage opens. It lists every public app from
+[amolsarva.com/scripts](https://amolsarva.com/scripts), grouped into **Mac apps & scripts**, **Chrome
+extensions** and **Web apps**, with search and a Mac / Chrome / Web filter. Pick one:
+
+- **Mac tools**: *Add to My scripts* (one click; it then runs from Backstage with live output and
+  history), *Open in Backstage* once added, *Show in Finder*. On a Mac without the source it offers *Get*.
+- **Chrome extensions**: *Show folder* or *Download*, and *Open Chrome extensions* for Load unpacked.
+- **Web apps**: they open right in Backstage's built-in browser, or in your default browser.
+
+The right side is a small browser (back, forward, reload, address bar, open in your browser) showing the
+selected app's page, or the whole store website. Downloads hand off to your default browser.
+
+The catalog is `supporting-files/catalog/store.json`, generated from every `tool.json` by
+`build_catalog.py` and published to `amolsarva.com/downloads/store.json`. Backstage reads the local copy
+when this Mac has the source, otherwise the published one.
+
+## Behind the counter
 
 Backstage is a menu-bar + window app (SwiftUI) that lists every background job (your LaunchAgents,
 global agents and daemons, plists that aren't loaded, crontab) and explains what each does. It spots

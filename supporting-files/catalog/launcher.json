@@ -16,8 +16,8 @@
   "backstage": {
     "entry": "build.sh",
     "icon": "🎛️",
-    "short": "Background jobs + scripts command center",
-    "long": "Lists launchd jobs, cron and your scripts; runs scripts with live output and history; diagnoses and repairs broken LaunchAgents.",
+    "short": "Amol's Mac App Store, as a Mac app",
+    "long": "Browse and get every app in the store (Mac tools, Chrome extensions, web apps, with a built-in browser); run scripts with live output and history; list, diagnose and repair launchd jobs and cron.",
     "status": "public"
   },
   "bigfiles": {
@@ -207,7 +207,7 @@
     "icon": "💬",
     "short": "Archive WhatsApp for people and AIs",
     "long": "Plan A reads WhatsApp for Mac's database; Plan B the full history from an iPhone backup (encrypted too); Plan C links as a read-only desktop device and captures the history sync; Plan D imports Export Chat files. One never-forget archive: Markdown per person per month and per day, media by type, SQLite with full-text search. Works on several Macs (drops merged by the primary).",
-    "status": "review"
+    "status": "public"
   },
   "opensore": {
     "entry": "run.sh",

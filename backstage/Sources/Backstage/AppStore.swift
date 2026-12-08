@@ -174,7 +174,7 @@ struct AppStoreView: View {
                 }
                 .padding(.horizontal, 10).padding(.bottom, 8)
             }
-            .frame(minWidth: 260, idealWidth: 300, maxWidth: 380)
+            .frame(minWidth: 240, idealWidth: 270, maxWidth: 360)
 
             VStack(spacing: 0) {
                 if let err = catalog.error {
@@ -193,7 +193,7 @@ struct AppStoreView: View {
                 Divider()
                 WebViewRep(pane: browser)
             }
-            .frame(minWidth: 420)
+            .frame(minWidth: 460, maxWidth: .infinity)
         }
         .onAppear { if browser.url == nil { browser.load(AppStoreBrand.site) } }
         .onChange(of: selectedID) { _, id in

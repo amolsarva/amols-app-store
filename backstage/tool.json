@@ -13,12 +13,12 @@
     "automation"
   ],
   "color": "linear-gradient(135deg, #111827, #6b7280)",
-  "summary": "A menu-bar command center for everything running in the background on your Mac: LaunchAgents, cron, your own scripts, with run history and one-click repairs.",
-  "story": "Backstage lists every background job, explains what it does, spots crash loops and missing scripts, and runs your scripts with live output and history.",
+  "summary": "The Mac app for Amol's Mac App Store: browse and get every app (Mac tools, Chrome extensions, web apps) with a built-in browser, then run your scripts and keep every background job healthy from the menu bar.",
+  "story": "Backstage is the store, on your Mac. Pick a Mac tool and add it with one click, open a Chrome extension or web app right in the built-in browser, then run everything with live output and history. Behind the counter it still lists every background job, explains it, spots crash loops and missing scripts, and repairs them.",
   "launcher": {
     "entry": "build.sh",
-    "short": "Background jobs + scripts command center",
-    "long": "Lists launchd jobs, cron and your scripts; runs scripts with live output and history; diagnoses and repairs broken LaunchAgents."
+    "short": "Amol's Mac App Store, as a Mac app",
+    "long": "Browse and get every app in the store (Mac tools, Chrome extensions, web apps, with a built-in browser); run scripts with live output and history; list, diagnose and repair launchd jobs and cron."
   },
   "installs": [
     {

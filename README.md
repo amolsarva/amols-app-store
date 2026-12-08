@@ -31,6 +31,7 @@ If a tool looks useful but the steps feel intimidating, the easiest path is alwa
 ## 🆕 What's new
 
 - 🧠 **[Amol's Mac Memory Optimizer](./memory-optimizer/)** (2026-12-08): Explains why a Mac keeps running out of RAM and disk (swap, leaks, memory kills, noisy background jobs, beta leftovers) and moves safe caches to the Trash.
+- 💬 **[WhatsApp Sync](./whatsapp-sync/)** (2026-11-25): Your WhatsApp history as a folder people and AIs can read: Markdown per person and per day, every attachment, a searchable database. From the Mac app, an iPhone backup, a linked device or chat exports.
 - 🐍 **[Python Guard](./python-guard/)** (2026-10-17): Keeps Python working on your Mac through every Homebrew upgrade: installs the matching Tk, rebuilds tool environments for the new version, and heals itself the moment Homebrew changes Python.
 
 ---
@@ -63,6 +64,7 @@ Keep every conversation, readable by you and your AIs, without Messages hoarding
 |------|--------------|
 | 🌙 **[iMessage Sync](./imessage-sync/)** | Every night, your whole iMessage history becomes a folder people and AIs can read: Markdown per person and per day, a searchable database, and photos, videos and PDFs sorted and shrunk. |
 | 💬 **[iMessage Cleanup](https://github.com/amolsarva/imessage-cleanup)** | Interactive exporter and iCloud storage cleaner: exports per-person archives (database, transcript, media) and frees space by removing local attachment copies. |
+| 💬 **[WhatsApp Sync](./whatsapp-sync/)** 🆕 | Your WhatsApp history as a folder people and AIs can read: Markdown per person and per day, every attachment, a searchable database. From the Mac app, an iPhone backup, a linked device or chat exports. |
 
 ### Storage & cleanup
 
@@ -98,7 +100,7 @@ Careful one-by-one outreach. Dry-run first, every recipient reviewed. Separate f
 | Tool | What it does |
 |------|--------------|
 | 🧠 **[Amol's Mac Memory Optimizer](./memory-optimizer/)** 🆕 | Explains why a Mac keeps running out of RAM and disk (swap, leaks, memory kills, noisy background jobs, beta leftovers) and moves safe caches to the Trash. |
-| 🎛️ **[Backstage](./backstage/)** | A menu-bar command center for everything running in the background on your Mac: LaunchAgents, cron, your own scripts, with run history and one-click repairs. |
+| 🎛️ **[Backstage](./backstage/)** | The Mac app for Amol's Mac App Store: browse and get every app (Mac tools, Chrome extensions, web apps) with a built-in browser, then run your scripts and keep every background job healthy from the menu bar. |
 | 🔥 **[CPU Guard](./cpu-guard/)** | Stops known noisy macOS background processes after sustained high CPU, with quiet action-only notifications. |
 | 🔏 **[git-privacy](./git-privacy/)** | Keep code on GitHub and personal notes on your Macs: anything git ignores stays in your iCloud-synced folders and is blocked from ever being pushed. |
 | ↻ **[GitHub Autopush](./github-autopush/)** | Keeps local repos moving to GitHub with readable commits and a background LaunchAgent. |
@@ -113,7 +115,7 @@ Careful one-by-one outreach. Dry-run first, every recipient reviewed. Separate f
 |------|--------------|
 | ☀️ **[Sunlight](./sunlight/)** | Native Mac controls for a Tasmota smart bulb: moods, slow color compositions, warm start-up, on-device daylight automation, and a Recipes tab that reads and rewrites the bulb's color schedule. Your bulb's details stay in a private local file. |
 
-_30 tools · generated from each tool's `tool.json` by `supporting-files/publish/build_catalog.py`; edit those, not this table._
+_31 tools · generated from each tool's `tool.json` by `supporting-files/publish/build_catalog.py`; edit those, not this table._
 <!-- catalog:end -->
 
 ---

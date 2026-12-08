@@ -1,0 +1,11 @@
+{
+  "name": "whatsapp-sync-web",
+  "private": true,
+  "type": "module",
+  "description": "Plan C for whatsapp-sync: capture a linked-device history sync as JSONL. Installed by run.sh setup into ~/Library/Application Support/whatsapp-sync/web (never into iCloud).",
+  "dependencies": {
+    "baileys": "6.7.24",
+    "pino": "9.14.0",
+    "qrcode-terminal": "0.12.0"
+  }
+}

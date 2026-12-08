@@ -86,6 +86,8 @@ struct DashboardView: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.bar)
             }
         } detail: {
             switch selection {
@@ -116,7 +118,7 @@ struct DashboardView: View {
                     .help("Rescan background jobs and reload scripts")
             }
         }
-        .frame(minWidth: 940, minHeight: 600)
+        .frame(minWidth: 1100, minHeight: 640)
         .onReceive(store.$pendingSelection.compactMap { $0 }) { sel in
             selection = sel
             store.pendingSelection = nil
