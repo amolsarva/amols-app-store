@@ -32,7 +32,9 @@ If a tool looks useful but the steps feel intimidating, the easiest path is alwa
 
 - 🧠 **[Amol's Mac Memory Optimizer](./memory-optimizer/)** (2026-12-08): Explains why a Mac keeps running out of RAM and disk (swap, leaks, memory kills, noisy background jobs, beta leftovers) and moves safe caches to the Trash.
 - 💬 **[WhatsApp Sync](./whatsapp-sync/)** (2026-11-25): Your WhatsApp history as a folder people and AIs can read: Markdown per person and per day, every attachment, a searchable database. From the Mac app, an iPhone backup, a linked device or chat exports.
+- 🧊 **[iCloud Cold](./icloud-cold/)** (2026-11-10): Moves big old files out of iCloud into a cold folder, with a checksum and a manifest before anything leaves.
 - 🐍 **[Python Guard](./python-guard/)** (2026-10-17): Keeps Python working on your Mac through every Homebrew upgrade: installs the matching Tk, rebuilds tool environments for the new version, and heals itself the moment Homebrew changes Python.
+- 🖥️ **[Always-On](./always-on/)** (2026-10-16): Turns a Mac into an unattended agent server: never sleeps, reboots after power loss, auto-logs in, keeps Claude Code and Codex running in tmux.
 
 ---
 
@@ -74,6 +76,7 @@ Keep every conversation, readable by you and your AIs, without Messages hoarding
 | 📦 **[Bigfiles](./bigfiles/)** | Finds heavy folders and checks recent activity before I decide what to archive. |
 | ☁️ **[Clean iCloud](./cleanicloud/)** | Finds iCloud duplicates and suspiciously large clusters, then asks before removing anything. |
 | 💿 **[Drive Dedup](./drive-dedup/)** | Scans external drives for duplicates and plans a clean consolidation with checkpoints. |
+| 🧊 **[iCloud Cold](./icloud-cold/)** 🆕 | Moves big old files out of iCloud into a cold folder, with a checksum and a manifest before anything leaves. |
 | 📸 **[Screenshot Mover](https://github.com/amolsarva/screenshot-mover)** | Every screenshot is on your clipboard the instant you take it, and filed into iCloud › Desktop › Screenshots for later review. |
 | 📸 **[Screenshot Tidy](./screenshot-tidy/)** | Sweeps screenshots into your Screenshots folder, finding it on whichever Mac you're on. |
 | 🎙️ **[VOICEMEMOCLEANER](./voicememocleaner/)** | Exports every Voice Memo — original and compressed copies — with title, date, duration, and GPS metadata for analysis and archival. |
@@ -99,6 +102,7 @@ Careful one-by-one outreach. Dry-run first, every recipient reviewed. Separate f
 
 | Tool | What it does |
 |------|--------------|
+| 🖥️ **[Always-On](./always-on/)** 🆕 | Turns a Mac into an unattended agent server: never sleeps, reboots after power loss, auto-logs in, keeps Claude Code and Codex running in tmux. |
 | 🧠 **[Amol's Mac Memory Optimizer](./memory-optimizer/)** 🆕 | Explains why a Mac keeps running out of RAM and disk (swap, leaks, memory kills, noisy background jobs, beta leftovers) and moves safe caches to the Trash. |
 | 🎛️ **[Backstage](./backstage/)** | The Mac app for Amol's Mac App Store: browse and get every app (Mac tools, Chrome extensions, web apps) with a built-in browser, then run your scripts and keep every background job healthy from the menu bar. |
 | 🔥 **[CPU Guard](./cpu-guard/)** | Stops known noisy macOS background processes after sustained high CPU, with quiet action-only notifications. |
@@ -115,7 +119,7 @@ Careful one-by-one outreach. Dry-run first, every recipient reviewed. Separate f
 |------|--------------|
 | ☀️ **[Sunlight](./sunlight/)** | Native Mac controls for a Tasmota smart bulb: moods, slow color compositions, warm start-up, on-device daylight automation, and a Recipes tab that reads and rewrites the bulb's color schedule. Your bulb's details stay in a private local file. |
 
-_31 tools · generated from each tool's `tool.json` by `supporting-files/publish/build_catalog.py`; edit those, not this table._
+_33 tools · generated from each tool's `tool.json` by `supporting-files/publish/build_catalog.py`; edit those, not this table._
 <!-- catalog:end -->
 
 ---

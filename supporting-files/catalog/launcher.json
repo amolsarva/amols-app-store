@@ -11,7 +11,7 @@
     "icon": "🖥️",
     "short": "Run this Mac as an agent server",
     "long": "Installs deps (brew, tmux, node, Claude Code, Codex), sets power to never sleep and auto-restart, guides auto-login, and installs a KeepAlive LaunchAgent supervising Claude and Codex sessions.",
-    "status": "review"
+    "status": "public"
   },
   "backstage": {
     "entry": "build.sh",
@@ -88,7 +88,7 @@
     "icon": "🧊",
     "short": "Move cold files out of iCloud",
     "long": "Finds exact duplicates, iCloud conflict copies, old screenshots and large files you haven't touched in months, and moves them to a cold folder outside iCloud. Every move is copy, checksum, manifest row, then Trash; a pointer file says how to bring each one back. Also exports Voice Memos audio and Notes attachments read-only. Everything is a dry run until you add --go.",
-    "status": "review"
+    "status": "public"
   },
   "imessage-campaigns": {
     "entry": "run.sh",

@@ -96,6 +96,38 @@
       "isNew": true
     },
     {
+      "id": "icloud-cold",
+      "name": "iCloud Cold",
+      "icon": "🧊",
+      "summary": "Moves big old files out of iCloud into a cold folder, with a checksum and a manifest before anything leaves.",
+      "story": "iCloud fills up with things I never open: old scans, screenshots, duplicate exports, voice memos from years ago. This moves them to a cold folder by plain rules (size and age), proves each copy by checksum, and leaves a pointer behind so nothing is ever a mystery.",
+      "category": "storage",
+      "kind": "mac-script",
+      "section": "Storage & cleanup",
+      "infoUrl": "https://github.com/amolsarva/amols-app-store/tree/main/icloud-cold",
+      "getUrl": "https://raw.githubusercontent.com/amolsarva/amols-app-store/main/icloud-cold/run.sh",
+      "getLabel": "Get",
+      "folder": "icloud-cold",
+      "entry": "icloud-cold/run.sh",
+      "isNew": true
+    },
+    {
+      "id": "always-on",
+      "name": "Always-On",
+      "icon": "🖥️",
+      "summary": "Turns a Mac into an unattended agent server: never sleeps, reboots after power loss, auto-logs in, keeps Claude Code and Codex running in tmux.",
+      "story": "A spare laptop should be a teammate that never clocks out.",
+      "category": "automation",
+      "kind": "mac-script",
+      "section": "Keeping the machine healthy",
+      "infoUrl": "https://github.com/amolsarva/amols-app-store/tree/main/always-on",
+      "getUrl": "https://raw.githubusercontent.com/amolsarva/amols-app-store/main/always-on/always-on.sh",
+      "getLabel": "Get",
+      "folder": "always-on",
+      "entry": "always-on/always-on.sh",
+      "isNew": true
+    },
+    {
       "id": "memory-optimizer",
       "name": "Amol's Mac Memory Optimizer",
       "icon": "🧠",

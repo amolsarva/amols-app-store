@@ -1,0 +1,27 @@
+{
+  "name": "iCloud Cold",
+  "icon": "🧊",
+  "section": "Storage & cleanup",
+  "kind": "mac-script",
+  "status": "public",
+  "featured": false,
+  "category": "storage",
+  "tags": [
+    "mac-tool",
+    "icloud",
+    "archive",
+    "duplicates",
+    "notes",
+    "voice-memos"
+  ],
+  "color": "linear-gradient(135deg, #7dd3fc, #1e3a8a)",
+  "summary": "Moves big old files out of iCloud into a cold folder, with a checksum and a manifest before anything leaves.",
+  "story": "iCloud fills up with things I never open: old scans, screenshots, duplicate exports, voice memos from years ago. This moves them to a cold folder by plain rules (size and age), proves each copy by checksum, and leaves a pointer behind so nothing is ever a mystery.",
+  "launcher": {
+    "entry": "run.sh",
+    "short": "Move cold files out of iCloud",
+    "long": "Finds exact duplicates, iCloud conflict copies, old screenshots and large files you haven't touched in months, and moves them to a cold folder outside iCloud. Every move is copy, checksum, manifest row, then Trash; a pointer file says how to bring each one back. Also exports Voice Memos audio and Notes attachments read-only. Everything is a dry run until you add --go."
+  },
+  "store_path": "icloud-cold/run.sh",
+  "added": "2026-11-10"
+}

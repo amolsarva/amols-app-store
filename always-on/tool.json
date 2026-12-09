@@ -1,0 +1,42 @@
+{
+  "name": "Always-On",
+  "icon": "🖥️",
+  "section": "Keeping the machine healthy",
+  "kind": "mac-script",
+  "status": "public",
+  "featured": false,
+  "category": "automation",
+  "tags": [
+    "mac-tool",
+    "server",
+    "launchd",
+    "claude",
+    "codex",
+    "tmux"
+  ],
+  "color": "linear-gradient(135deg, #3a7bd5, #00d2ff)",
+  "summary": "Turns a Mac into an unattended agent server: never sleeps, reboots after power loss, auto-logs in, keeps Claude Code and Codex running in tmux.",
+  "story": "A spare laptop should be a teammate that never clocks out.",
+  "launcher": {
+    "entry": "always-on.sh",
+    "short": "Run this Mac as an agent server",
+    "long": "Installs deps (brew, tmux, node, Claude Code, Codex), sets power to never sleep and auto-restart, guides auto-login, and installs a KeepAlive LaunchAgent supervising Claude and Codex sessions."
+  },
+  "installs": [
+    {
+      "id": "always-on-agent",
+      "what": "LaunchAgent supervising Claude Code + Codex in tmux, running a copy of supervisor.sh from ~/Library/Application Support/always-on",
+      "present": [
+        "agent:com.amol.always-on"
+      ],
+      "sources": [
+        "supervisor.sh",
+        "always-on.sh"
+      ],
+      "update": "always-on.sh agent",
+      "auto": true
+    }
+  ],
+  "store_path": "always-on/always-on.sh",
+  "added": "2026-10-16"
+}
