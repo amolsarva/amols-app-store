@@ -30,11 +30,10 @@ If a tool looks useful but the steps feel intimidating, the easiest path is alwa
 <!-- catalog:start -->
 ## 🆕 What's new
 
+- 🇧🇪 **[Taal Lab — Dutch for polyglots](https://taal-lab-dutch.asarva.chatgpt.site)** (2026-12-21): A mobile-friendly Dutch learning lab for polyglots: chapter-by-chapter lessons, audio, flashcards, spaced repetition and personal mastery tracking.
 - 🧠 **[Amol's Mac Memory Optimizer](./memory-optimizer/)** (2026-12-08): Explains why a Mac keeps running out of RAM and disk (swap, leaks, memory kills, noisy background jobs, beta leftovers) and moves safe caches to the Trash.
 - 💬 **[WhatsApp Sync](./whatsapp-sync/)** (2026-11-25): Your WhatsApp history as a folder people and AIs can read: Markdown per person and per day, every attachment, a searchable database. From the Mac app, an iPhone backup, a linked device or chat exports.
 - 🧊 **[iCloud Cold](./icloud-cold/)** (2026-11-10): Moves big old files out of iCloud into a cold folder, with a checksum and a manifest before anything leaves.
-- 🐍 **[Python Guard](./python-guard/)** (2026-10-17): Keeps Python working on your Mac through every Homebrew upgrade: installs the matching Tk, rebuilds tool environments for the new version, and heals itself the moment Homebrew changes Python.
-- 🖥️ **[Always-On](./always-on/)** (2026-10-16): Turns a Mac into an unattended agent server: never sleeps, reboots after power loss, auto-logs in, keeps Claude Code and Codex running in tmux.
 
 ---
 
@@ -47,6 +46,7 @@ No download, no install. Click and go.
 | 🎙️ **[DadsBot](https://dadsbot.vercel.app)** | A warm biographer-style interview app for capturing long-form oral histories with recording, transcription, memory primers, and session summaries. |
 | 💤 **[OpenSnoRE](https://amolsarva.github.io/OpenSNORE/)** | A browser app, PWA, and Mac-app experiment with fake snores for boring moments and guided exercises for quieter nights. |
 | 🕵️ **[OpenSore](https://github.com/amolsarva/opensore)** | AI-assisted workplace evidence investigation for lawyers, HR, boards, and compliance teams. |
+| 🇧🇪 **[Taal Lab — Dutch for polyglots](https://taal-lab-dutch.asarva.chatgpt.site)** 🆕 | A mobile-friendly Dutch learning lab for polyglots: chapter-by-chapter lessons, audio, flashcards, spaced repetition and personal mastery tracking. |
 
 ### Chrome extensions
 
@@ -102,7 +102,7 @@ Careful one-by-one outreach. Dry-run first, every recipient reviewed. Separate f
 
 | Tool | What it does |
 |------|--------------|
-| 🖥️ **[Always-On](./always-on/)** 🆕 | Turns a Mac into an unattended agent server: never sleeps, reboots after power loss, auto-logs in, keeps Claude Code and Codex running in tmux. |
+| 🖥️ **[Always-On](./always-on/)** | Turns a Mac into an unattended agent server: never sleeps, reboots after power loss, auto-logs in, keeps Claude Code and Codex running in tmux. |
 | 🧠 **[Amol's Mac Memory Optimizer](./memory-optimizer/)** 🆕 | Explains why a Mac keeps running out of RAM and disk (swap, leaks, memory kills, noisy background jobs, beta leftovers) and moves safe caches to the Trash. |
 | 🎛️ **[Backstage](./backstage/)** | The Mac app for Amol's Mac App Store: browse and get every app (Mac tools, Chrome extensions, web apps) with a built-in browser, then run your scripts and keep every background job healthy from the menu bar. |
 | 🔥 **[CPU Guard](./cpu-guard/)** | Stops known noisy macOS background processes after sustained high CPU, with quiet action-only notifications. |
@@ -110,7 +110,7 @@ Careful one-by-one outreach. Dry-run first, every recipient reviewed. Separate f
 | ↻ **[GitHub Autopush](./github-autopush/)** | Keeps local repos moving to GitHub with readable commits and a background LaunchAgent. |
 | 🖥️ **[Mac Migrator](./mac-migrator/)** | Bundles LaunchAgents, shell config, automation folders, brew lists, diagnostics, and restore steps. |
 | 🚀 **[Mac Scripts Launcher](./mac-scripts-launcher/)** | A native-feeling little app to browse and launch everything in this collection from one window. |
-| 🐍 **[Python Guard](./python-guard/)** 🆕 | Keeps Python working on your Mac through every Homebrew upgrade: installs the matching Tk, rebuilds tool environments for the new version, and heals itself the moment Homebrew changes Python. |
+| 🐍 **[Python Guard](./python-guard/)** | Keeps Python working on your Mac through every Homebrew upgrade: installs the matching Tk, rebuilds tool environments for the new version, and heals itself the moment Homebrew changes Python. |
 | 🔐 **[Secrets Sweep](./secrets-sweep/)** | Audits a folder tree for API keys, tokens and credential files that drifted out of your vault, and can move them in. |
 
 ### Home & gadgets
@@ -119,7 +119,7 @@ Careful one-by-one outreach. Dry-run first, every recipient reviewed. Separate f
 |------|--------------|
 | ☀️ **[Sunlight](./sunlight/)** | Native Mac controls for a Tasmota smart bulb: moods, slow color compositions, warm start-up, on-device daylight automation, and a Recipes tab that reads and rewrites the bulb's color schedule. Your bulb's details stay in a private local file. |
 
-_33 tools · generated from each tool's `tool.json` by `supporting-files/publish/build_catalog.py`; edit those, not this table._
+_34 tools · generated from each tool's `tool.json` by `supporting-files/publish/build_catalog.py`; edit those, not this table._
 <!-- catalog:end -->
 
 ---

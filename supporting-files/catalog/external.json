@@ -170,5 +170,32 @@
         "first_run": "record"
       }
     ]
+  },
+  {
+    "id": "taal-lab-dutch",
+    "name": "Taal Lab — Dutch for polyglots",
+    "slug": "taal-lab-dutch",
+    "icon": "🇧🇪",
+    "category": "web",
+    "tags": [
+      "web-app",
+      "language-learning",
+      "dutch",
+      "flemish",
+      "audio",
+      "spaced-repetition"
+    ],
+    "color": "linear-gradient(135deg, #f8c64b, #e87644)",
+    "summary": "A mobile-friendly Dutch learning lab for polyglots: chapter-by-chapter lessons, audio, flashcards, spaced repetition and personal mastery tracking.",
+    "story": "I wanted a linguist's hacker guide to Dutch while in Belgium. The lesson became an audio drill, then an interactive app that remembers what I know. Read the story of why I built it in Details.",
+    "path": "https://taal-lab-dutch.asarva.chatgpt.site",
+    "repoUrl": "https://amol.sarva.co/everyone-gets-a-software-factory/",
+    "liveUrl": "https://taal-lab-dutch.asarva.chatgpt.site",
+    "getLabel": "Try",
+    "featured": true,
+    "section": "Web apps",
+    "status": "public",
+    "kind": "web-app",
+    "added": "2026-12-21"
   }
 ]

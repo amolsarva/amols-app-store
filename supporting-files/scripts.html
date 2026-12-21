@@ -666,7 +666,7 @@
   <main>
     <section class="shell hero">
       <div class="hero-copy">
-        <span class="kicker">16 working notes turned into products</span>
+        <span class="kicker">34 working notes turned into products</span>
         <h1>Amol's App Store</h1>
         <p>A shelf of public experiments, agents, web apps, and Mac tools: oral-history bots, workplace-evidence systems, sleep jokes that became apps, and the small local utilities that keep the machine clean enough to keep shipping.</p>
         <div class="stats" aria-label="Catalog stats">
@@ -763,6 +763,30 @@
   <script>
     // catalog:start
     const apps = [
+  {
+    "id": "taal-lab-dutch",
+    "name": "Taal Lab — Dutch for polyglots",
+    "slug": "taal-lab-dutch",
+    "icon": "🇧🇪",
+    "category": "web",
+    "tags": [
+      "web-app",
+      "language-learning",
+      "dutch",
+      "flemish",
+      "audio",
+      "spaced-repetition"
+    ],
+    "color": "linear-gradient(135deg, #f8c64b, #e87644)",
+    "summary": "A mobile-friendly Dutch learning lab for polyglots: chapter-by-chapter lessons, audio, flashcards, spaced repetition and personal mastery tracking.",
+    "story": "I wanted a linguist's hacker guide to Dutch while in Belgium. The lesson became an audio drill, then an interactive app that remembers what I know. Read the story of why I built it in Details.",
+    "path": "https://taal-lab-dutch.asarva.chatgpt.site",
+    "repoUrl": "https://amol.sarva.co/everyone-gets-a-software-factory/",
+    "liveUrl": "https://taal-lab-dutch.asarva.chatgpt.site",
+    "getLabel": "Try",
+    "featured": true,
+    "isNew": true
+  },
   {
     "id": "dadsbot",
     "name": "DadsBot",
@@ -908,26 +932,6 @@
     "isNew": true
   },
   {
-    "id": "always-on",
-    "name": "Always-On",
-    "slug": "always-on",
-    "icon": "🖥️",
-    "category": "automation",
-    "tags": [
-      "mac-tool",
-      "server",
-      "launchd",
-      "claude",
-      "codex",
-      "tmux"
-    ],
-    "color": "linear-gradient(135deg, #3a7bd5, #00d2ff)",
-    "summary": "Turns a Mac into an unattended agent server: never sleeps, reboots after power loss, auto-logs in, keeps Claude Code and Codex running in tmux.",
-    "story": "A spare laptop should be a teammate that never clocks out.",
-    "path": "always-on/always-on.sh",
-    "isNew": true
-  },
-  {
     "id": "memory-optimizer",
     "name": "Amol's Mac Memory Optimizer",
     "slug": "memory-optimizer",
@@ -945,24 +949,6 @@
     "summary": "Explains why a Mac keeps running out of RAM and disk (swap, leaks, memory kills, noisy background jobs, beta leftovers) and moves safe caches to the Trash.",
     "story": "My 8 GB MacBook Pro kept choking while a MacBook Air sailed along. The answer was a pile of small things: a leaking loginwindow, a beta OS hoarding disk, three AI apps and a browser fighting over RAM. This runs that whole investigation in one go and tells me what to do, in order.",
     "path": "memory-optimizer/memory-optimizer.sh",
-    "isNew": true
-  },
-  {
-    "id": "python-guard",
-    "name": "Python Guard",
-    "slug": "python-guard",
-    "icon": "🐍",
-    "category": "mac-tool",
-    "tags": [
-      "mac-tool",
-      "python",
-      "homebrew",
-      "self-healing"
-    ],
-    "color": "linear-gradient(135deg,#1e3a8a,#facc15)",
-    "summary": "Keeps Python working on your Mac through every Homebrew upgrade: installs the matching Tk, rebuilds tool environments for the new version, and heals itself the moment Homebrew changes Python.",
-    "story": "Every Homebrew Python upgrade quietly breaks something: Tk apps stop opening, private environments point at a Python that no longer exists, and `pip install` is refused outright. Python Guard is the one place every tool in this collection asks for Python. It finds the best interpreter, installs `python-tk` for whatever version Homebrew just switched to, rebuilds each tool's private environment on the new version, and runs again automatically whenever Homebrew relinks python3.",
-    "path": "python-guard/",
     "isNew": true
   },
   {
@@ -1224,6 +1210,25 @@
     "path": "whatsapp-campaigns/"
   },
   {
+    "id": "always-on",
+    "name": "Always-On",
+    "slug": "always-on",
+    "icon": "🖥️",
+    "category": "automation",
+    "tags": [
+      "mac-tool",
+      "server",
+      "launchd",
+      "claude",
+      "codex",
+      "tmux"
+    ],
+    "color": "linear-gradient(135deg, #3a7bd5, #00d2ff)",
+    "summary": "Turns a Mac into an unattended agent server: never sleeps, reboots after power loss, auto-logs in, keeps Claude Code and Codex running in tmux.",
+    "story": "A spare laptop should be a teammate that never clocks out.",
+    "path": "always-on/always-on.sh"
+  },
+  {
     "id": "backstage",
     "name": "Backstage",
     "slug": "backstage",
@@ -1322,6 +1327,23 @@
     "summary": "A native-feeling little app to browse and launch everything in this collection from one window.",
     "story": "",
     "path": "mac-scripts-launcher/"
+  },
+  {
+    "id": "python-guard",
+    "name": "Python Guard",
+    "slug": "python-guard",
+    "icon": "🐍",
+    "category": "mac-tool",
+    "tags": [
+      "mac-tool",
+      "python",
+      "homebrew",
+      "self-healing"
+    ],
+    "color": "linear-gradient(135deg,#1e3a8a,#facc15)",
+    "summary": "Keeps Python working on your Mac through every Homebrew upgrade: installs the matching Tk, rebuilds tool environments for the new version, and heals itself the moment Homebrew changes Python.",
+    "story": "Every Homebrew Python upgrade quietly breaks something: Tk apps stop opening, private environments point at a Python that no longer exists, and `pip install` is refused outright. Python Guard is the one place every tool in this collection asks for Python. It finds the best interpreter, installs `python-tk` for whatever version Homebrew just switched to, rebuilds each tool's private environment on the new version, and runs again automatically whenever Homebrew relinks python3.",
+    "path": "python-guard/"
   },
   {
     "id": "secrets-sweep",

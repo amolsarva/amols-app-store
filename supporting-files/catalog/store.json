@@ -4,6 +4,22 @@
   "repo": "https://github.com/amolsarva/amols-app-store",
   "apps": [
     {
+      "id": "taal-lab-dutch",
+      "name": "Taal Lab — Dutch for polyglots",
+      "icon": "🇧🇪",
+      "summary": "A mobile-friendly Dutch learning lab for polyglots: chapter-by-chapter lessons, audio, flashcards, spaced repetition and personal mastery tracking.",
+      "story": "I wanted a linguist's hacker guide to Dutch while in Belgium. The lesson became an audio drill, then an interactive app that remembers what I know. Read the story of why I built it in Details.",
+      "category": "web",
+      "kind": "web-app",
+      "section": "Web apps",
+      "infoUrl": "https://amol.sarva.co/everyone-gets-a-software-factory/",
+      "getUrl": "https://taal-lab-dutch.asarva.chatgpt.site",
+      "getLabel": "Try",
+      "liveUrl": "https://taal-lab-dutch.asarva.chatgpt.site",
+      "featured": true,
+      "isNew": true
+    },
+    {
       "id": "dadsbot",
       "name": "DadsBot",
       "icon": "🎙️",
@@ -112,22 +128,6 @@
       "isNew": true
     },
     {
-      "id": "always-on",
-      "name": "Always-On",
-      "icon": "🖥️",
-      "summary": "Turns a Mac into an unattended agent server: never sleeps, reboots after power loss, auto-logs in, keeps Claude Code and Codex running in tmux.",
-      "story": "A spare laptop should be a teammate that never clocks out.",
-      "category": "automation",
-      "kind": "mac-script",
-      "section": "Keeping the machine healthy",
-      "infoUrl": "https://github.com/amolsarva/amols-app-store/tree/main/always-on",
-      "getUrl": "https://raw.githubusercontent.com/amolsarva/amols-app-store/main/always-on/always-on.sh",
-      "getLabel": "Get",
-      "folder": "always-on",
-      "entry": "always-on/always-on.sh",
-      "isNew": true
-    },
-    {
       "id": "memory-optimizer",
       "name": "Amol's Mac Memory Optimizer",
       "icon": "🧠",
@@ -141,22 +141,6 @@
       "getLabel": "Get",
       "folder": "memory-optimizer",
       "entry": "memory-optimizer/memory-optimizer.sh",
-      "isNew": true
-    },
-    {
-      "id": "python-guard",
-      "name": "Python Guard",
-      "icon": "🐍",
-      "summary": "Keeps Python working on your Mac through every Homebrew upgrade: installs the matching Tk, rebuilds tool environments for the new version, and heals itself the moment Homebrew changes Python.",
-      "story": "Every Homebrew Python upgrade quietly breaks something: Tk apps stop opening, private environments point at a Python that no longer exists, and `pip install` is refused outright. Python Guard is the one place every tool in this collection asks for Python. It finds the best interpreter, installs `python-tk` for whatever version Homebrew just switched to, rebuilds each tool's private environment on the new version, and runs again automatically whenever Homebrew relinks python3.",
-      "category": "mac-tool",
-      "kind": "mac-script",
-      "section": "Keeping the machine healthy",
-      "infoUrl": "https://github.com/amolsarva/amols-app-store/tree/main/python-guard",
-      "getUrl": "https://github.com/amolsarva/amols-app-store/tree/main/python-guard",
-      "getLabel": "Get",
-      "folder": "python-guard",
-      "entry": "python-guard/run.sh",
       "isNew": true
     },
     {
@@ -385,6 +369,21 @@
       "entry": "whatsapp-campaigns/run.sh"
     },
     {
+      "id": "always-on",
+      "name": "Always-On",
+      "icon": "🖥️",
+      "summary": "Turns a Mac into an unattended agent server: never sleeps, reboots after power loss, auto-logs in, keeps Claude Code and Codex running in tmux.",
+      "story": "A spare laptop should be a teammate that never clocks out.",
+      "category": "automation",
+      "kind": "mac-script",
+      "section": "Keeping the machine healthy",
+      "infoUrl": "https://github.com/amolsarva/amols-app-store/tree/main/always-on",
+      "getUrl": "https://raw.githubusercontent.com/amolsarva/amols-app-store/main/always-on/always-on.sh",
+      "getLabel": "Get",
+      "folder": "always-on",
+      "entry": "always-on/always-on.sh"
+    },
+    {
       "id": "backstage",
       "name": "Backstage",
       "icon": "🎛️",
@@ -473,6 +472,21 @@
       "getLabel": "Get",
       "folder": "mac-scripts-launcher",
       "entry": "mac-scripts-launcher/build_app.sh"
+    },
+    {
+      "id": "python-guard",
+      "name": "Python Guard",
+      "icon": "🐍",
+      "summary": "Keeps Python working on your Mac through every Homebrew upgrade: installs the matching Tk, rebuilds tool environments for the new version, and heals itself the moment Homebrew changes Python.",
+      "story": "Every Homebrew Python upgrade quietly breaks something: Tk apps stop opening, private environments point at a Python that no longer exists, and `pip install` is refused outright. Python Guard is the one place every tool in this collection asks for Python. It finds the best interpreter, installs `python-tk` for whatever version Homebrew just switched to, rebuilds each tool's private environment on the new version, and runs again automatically whenever Homebrew relinks python3.",
+      "category": "mac-tool",
+      "kind": "mac-script",
+      "section": "Keeping the machine healthy",
+      "infoUrl": "https://github.com/amolsarva/amols-app-store/tree/main/python-guard",
+      "getUrl": "https://github.com/amolsarva/amols-app-store/tree/main/python-guard",
+      "getLabel": "Get",
+      "folder": "python-guard",
+      "entry": "python-guard/run.sh"
     },
     {
       "id": "secrets-sweep",
