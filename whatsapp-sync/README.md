@@ -23,6 +23,11 @@ the *primary* Mac (first to run, or `run.sh take-over`) merges every drop and wr
 [iMessage Sync](../imessage-sync/): one page for both, together or one at a time, with search across them.
 The two archives and their syncs stay separate; only the reading page is common.
 
+
+**WhatsApp has to be open to receive messages.** The Mac app downloads nothing while it's closed, so when a sync
+finds it closed it opens it hidden in the background, waits for it to catch up, then reads it. It stays open.
+To turn that off, set `"open_whatsapp": false` in `archive/_sync/config.json`.
+
 ## Set up (one line)
 
 ```bash

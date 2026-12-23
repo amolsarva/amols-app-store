@@ -534,12 +534,39 @@ def save_names(con, names, source):
         con.execute("UPDATE contacts SET phone=COALESCE(phone, ?) WHERE jid=?", (phone, jid))
 
 
+def wake_whatsapp(archive, longest=240, quiet=30, shortest=45):
+    """WhatsApp for Mac only downloads messages while it is open. If it's closed, its database stands still and
+    every sync "succeeds" with nothing new. So open it hidden, in the background, and wait until it stops writing.
+    It stays open afterwards. Turn off with "open_whatsapp": false in archive/_sync/config.json."""
+    if sys.platform != "darwin" or not load_config(archive).get("open_whatsapp", True):
+        return False
+    if subprocess.run(["pgrep", "-x", "WhatsApp"], capture_output=True).returncode == 0:
+        return False
+    if subprocess.run(["open", "-gj", "-b", "net.whatsapp.WhatsApp"], capture_output=True).returncode != 0:
+        log("WhatsApp is closed and could not be opened; reading what it saved last time")
+        return False
+    log("WhatsApp was closed: opened it in the background to fetch new messages")
+    files = [os.path.join(WA_GROUP, "ChatStorage.sqlite" + x) for x in ("", "-wal")]
+    stamp = lambda: [(os.stat(p).st_mtime, os.stat(p).st_size) if os.path.exists(p) else None for p in files]
+    start = changed = time.monotonic()
+    last = stamp()
+    while time.monotonic() - start < longest:
+        time.sleep(3)
+        now = stamp()
+        if now != last:
+            last, changed = now, time.monotonic()
+        elif time.monotonic() - changed >= quiet and time.monotonic() - start >= shortest:
+            break
+    return True
+
+
 def extract_mac(con, archive):
     """Plan A: the WhatsApp app on this Mac."""
     cs = os.path.join(WA_GROUP, "ChatStorage.sqlite")
     if not os.path.isfile(cs):
         raise RuntimeError("WhatsApp for Mac isn't set up on this Mac (no %s). Install it from the App Store "
                            "or whatsapp.com/download, link it to your phone, let it sync, then retry." % cs)
+    wake_whatsapp(archive)
     tmp = tempfile.mkdtemp(prefix="wa-mac-", dir=STATE)
     try:
         snaps = {}
