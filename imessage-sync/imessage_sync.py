@@ -60,12 +60,23 @@ ADDRESSBOOK_DIR = Path(os.environ.get("IMESSAGE_SYNC_ADDRESSBOOK",
                                       HOME / "Library/Application Support/AddressBook"))
 STATE_DIR = Path(os.environ.get("IMESSAGE_SYNC_STATE",
                                 HOME / "Library/Application Support/imessage-sync"))
-DEFAULT_ARCHIVE = HOME / "Documents/root/imessage-backups/archive"
+
+
+def default_archive() -> Path:
+    """~/Documents/root/…, or the same folder inside iCloud Drive on a Mac whose Documents isn't synced."""
+    tail = "Documents/root/imessage-backups/archive"
+    icloud = HOME / "Library/Mobile Documents/com~apple~CloudDocs" / tail
+    # by its database, not its folder: an empty stray ~/Documents copy must not win
+    return icloud if not (HOME / tail / "messages.db").exists() and (icloud / "messages.db").exists() else HOME / tail
+
+
+DEFAULT_ARCHIVE = default_archive()
 ARCHIVE = Path(os.environ.get("IMESSAGE_SYNC_ARCHIVE", DEFAULT_ARCHIVE))
 SYNC_DIR = ARCHIVE / "_sync"
 CONFIG_PATH = SYNC_DIR / "config.json"
 MASTER_DB = STATE_DIR / "archive.db"          # the one writer; local disk, not iCloud
 REQUEST_PATH = STATE_DIR / "request.json"     # run.sh -> launchd job hand-off
+VIEWER_URL = f"http://127.0.0.1:{os.environ.get('IMESSAGE_VIEWER_PORT', '47823')}/"  # imessage_viewer.py
 HELPER_APP = HOME / "Applications/iMessage Sync.app"
 
 DEFAULT_CONFIG = {
@@ -1244,9 +1255,11 @@ h1{{font-size:22px;margin:0 0 4px}} .pill{{display:inline-block;padding:3px 10px
 .mut{{color:var(--mut)}} table{{border-collapse:collapse;width:100%;font-size:13px}} td,th{{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:top}}
 .failed{{color:#c53030;font-weight:600}} .warning{{color:#b7791f;font-weight:600}} .ok{{color:#1f8a4c}}
 .err{{background:#c5303018;border:1px solid #c5303055;border-radius:10px;padding:12px;margin:12px 0}}
+#browse{{display:inline-block;padding:8px 16px;margin:6px 8px 6px 0;border-radius:9px;background:#0a6be0;color:#fff;font-weight:600;text-decoration:none}}
 code{{font-size:12px;word-break:break-all}} .wrap{{overflow-x:auto}}
 </style></head><body>
 <h1>iMessage Sync</h1>
+<p><a id="browse" href="{e(VIEWER_URL)}" target="_blank" rel="noopener">Browse messages</a> <small class="mut">If it doesn’t open, press Launch on iMessage sync in Backstage once.</small></p>
 <p class="mut">A searchable copy of all your iMessage and SMS conversations, saved on this Mac. It only <b>reads</b> your Messages app. It never changes or deletes anything there, and messages you delete later stay in the copy.</p>
 <div><span class="pill">{e(state_word)}</span> <span class="mut">last run {e(str(last.get('started', '—'))[:16].replace('T', ' '))} on {e(last.get('machine', ''))} · primary Mac: {e(str(st.get('primary', 'not set')))}</span></div>
 {err_html}
@@ -1262,7 +1275,7 @@ code{{font-size:12px;word-break:break-all}} .wrap{{overflow-x:auto}}
 <h2>What the last run did</h2><div class="wrap"><table>{''.join(stage_rows) or '<tr><td>Nothing yet.</td></tr>'}</table></div>
 <h2>Recent runs</h2><div class="wrap"><table><tr><th>When</th><th>Started by</th><th>Result</th><th>Took</th><th>New messages</th><th>Photos &amp; files</th><th>Problem</th></tr>{''.join(rows)}</table></div>
 <h2>What you can do</h2><p class="mut">This page refreshes by itself every minute. In Backstage, open <b>iMessage sync</b> and use <b>Launch</b> (opens this page), <b>Install</b> (sets up the nightly job) or <b>Repair</b> (fixes the Full Disk Access permission). To run something else, open "Advanced" and type it in Arguments (or run <code>mac-scripts/imessage-sync/run.sh &lt;word&gt;</code>):
-<br>leave blank or <code>now</code> = sync right now · <code>doctor</code> = check everything and explain fixes · <code>retry-media</code> = try again on files that were given up · <code>take-over</code> = make this Mac the one that does the archiving · <code>status</code> = short summary · <code>uninstall</code> = remove the nightly job</p>
+<br>leave blank or <code>now</code> = sync right now · <code>view</code> = read your messages as chats · <code>doctor</code> = check everything and explain fixes · <code>retry-media</code> = try again on files that were given up · <code>take-over</code> = make this Mac the one that does the archiving · <code>status</code> = short summary · <code>uninstall</code> = remove the nightly job</p>
 <p class="mut">Archive folder: <code>{e(str(ARCHIVE))}</code> · logs: <code>_sync/logs/</code> · raw status: <code>_sync/status.json</code></p>
 </body></html>"""
 
@@ -1436,6 +1449,16 @@ def cmd_run(args) -> int:
     return code
 
 
+def cmd_render_status(_args) -> int:
+    """Rewrite status.html from the last status, without syncing (after its layout changed)."""
+    st = read_status()
+    if not st.get("runs"):  # never synced, or iCloud has the file locked: keep the page that's there
+        print("no run history readable; status page left as it is")
+        return 0
+    write_atomic(SYNC_DIR / "status.html", render_status_html(st))
+    return 0
+
+
 def cmd_status(_args) -> int:
     st = read_status()
     cfg = load_config()
@@ -1577,6 +1600,7 @@ def main(argv=None) -> int:
     r.add_argument("--no-pipelines", action="store_true")
     r.add_argument("--media-budget", type=float, default=None, help="minutes for media this run (0 = unlimited)")
     sub.add_parser("status")
+    sub.add_parser("render-status")
     sub.add_parser("doctor")
     sub.add_parser("retry-media")
     sub.add_parser("take-over")
@@ -1584,7 +1608,7 @@ def main(argv=None) -> int:
     if args.cmd == "run":
         seed_from_published()
         return cmd_run(args)
-    return {"status": cmd_status, "doctor": cmd_doctor, "retry-media": cmd_retry_media,
+    return {"status": cmd_status, "render-status": cmd_render_status, "doctor": cmd_doctor, "retry-media": cmd_retry_media,
             "take-over": cmd_take_over}.get(args.cmd, lambda a: (ap.print_help(), 0)[1])(args)
 
 

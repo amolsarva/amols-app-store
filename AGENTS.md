@@ -31,7 +31,7 @@ Before you tell Amol you're done:
      A new Mac needs it → add an item to `backstage/setup.json`.
    - Paths are self-relative; never hard-code `/Users/<name>` (two Macs, two home folders).
 3. **Release.** On a Mac: `supporting-files/publish/release.sh --go`, or Backstage ▸ ⭐ "Release mac-scripts" ▸ Launch.
-   This does all of it, in order: Python health → regenerate README, store page and launcher catalog → lint
+   This does all of it, in order: pull anything newer from GitHub → Python health → regenerate README, store page and launcher catalog → lint
    Backstage registrations → syntax and privacy gate → re-install stale copies on this Mac →
    rebuild Backstage dmg + update feed and extension zips → push GitHub → push amolsarva.com
    → push own-repo tools → verify the live site and update feed.

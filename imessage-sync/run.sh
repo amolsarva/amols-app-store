@@ -1,6 +1,6 @@
 #!/bin/bash
 # iMessage Sync: nightly archive of every conversation (text + resized media) for people and AIs.
-# Backstage entry point. Arguments: now (default) | status | doctor | retry-media | open | take-over | install | uninstall
+# Backstage entry point. Arguments: now (default) | view | status | doctor | retry-media | open | take-over | install | uninstall
 #
 # "now" and "doctor" hand the work to the nightly job via launchd, so they run with the
 # job's Full Disk Access, and stream its output here.
@@ -14,6 +14,9 @@ DOMAIN="gui/$(id -u)"
 STATE="$HOME/Library/Application Support/imessage-sync"
 JOBLOG="$HOME/Library/Logs/imessage-sync/job.log"
 ARCHIVE="${IMESSAGE_SYNC_ARCHIVE:-$HOME/Documents/root/imessage-backups/archive}"
+# A Mac whose Documents folder isn't synced has the same archive inside iCloud Drive instead.
+ICLOUD_ARCHIVE="$HOME/Library/Mobile Documents/com~apple~CloudDocs/Documents/root/imessage-backups/archive"
+if [[ ! -e "$ARCHIVE/messages.db" && -z "${IMESSAGE_SYNC_ARCHIVE:-}" && -e "$ICLOUD_ARCHIVE/messages.db" ]]; then ARCHIVE="$ICLOUD_ARCHIVE"; fi
 
 installed() { launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1; }
 
@@ -44,6 +47,19 @@ via_job() {  # $1 = JSON request for the job
   echo
   echo "Dashboard: $ARCHIVE/_sync/status.html"
   exit "${code:-0}"
+}
+
+VIEW_URL="http://127.0.0.1:${IMESSAGE_VIEWER_PORT:-47823}/"
+viewer_build() { curl -fsS -m 3 "${VIEW_URL}api/health" 2>/dev/null | sed -n 's/.*"build": *"\([0-9a-f]*\)".*/\1/p'; }
+
+ensure_viewer() {  # start the message viewer, or refresh it if this folder has newer code
+  local want
+  want="$(cat "$DIR/imessage_viewer.py" "$DIR/viewer.html" 2>/dev/null | shasum | cut -c1-12)"
+  [[ "$(viewer_build)" == "$want" ]] && return 0
+  /bin/bash "$DIR/install-viewer.sh" || return 1
+  for _ in $(seq 1 30); do [[ -n "$(viewer_build)" ]] && return 0; sleep 0.5; done
+  echo "The message viewer did not start. See ~/Library/Logs/imessage-sync/viewer.log"
+  return 1
 }
 
 case "${1:-now}" in
@@ -107,14 +123,21 @@ case "${1:-now}" in
   status)       exec "$PY" "$SYNC" status ;;
   retry-media)  exec "$PY" "$SYNC" retry-media ;;
   take-over)    exec "$PY" "$SYNC" take-over ;;
-  open)         open "$ARCHIVE/_sync/status.html" ;;
+  view)         ensure_viewer || exit 1
+                [[ -n "${2:-}" ]] && VIEW_URL="${VIEW_URL}?app=$2"    # view whatsapp | view imessage
+                open "$VIEW_URL"
+                echo "Opened your messages: $VIEW_URL" ;;
+  open)         ensure_viewer || true
+                # a status page written before the viewer existed has no "Browse messages" button yet
+                grep -q 'id="browse"' "$ARCHIVE/_sync/status.html" 2>/dev/null || "$PY" "$SYNC" render-status || true
+                open "$ARCHIVE/_sync/status.html" ;;
   grant)        open "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"
                 open -R "$HOME/Applications/iMessage Sync.app"
                 echo "Opened Full Disk Access and revealed iMessage Sync.app."
                 echo "Drag the app from Finder into the list (or press + and pick it), then switch it ON."
                 echo "Then run: doctor" ;;
-  install)      exec bash "$DIR/install.sh" ;;
-  uninstall)    exec bash "$DIR/install.sh" --uninstall ;;
+  install)      bash "$DIR/install.sh" && ensure_viewer ;;
+  uninstall)    bash "$DIR/install-viewer.sh" --uninstall; exec bash "$DIR/install.sh" --uninstall ;;
   here)         shift; exec "$PY" "$SYNC" run --force "$@" ;;       # run in this process (needs FDA here)
-  *)            echo "usage: run.sh [now [--media-budget MIN] | status | doctor | retry-media | open | take-over | grant | install | uninstall | here]"; exit 64 ;;
+  *)            echo "usage: run.sh [now [--media-budget MIN] | view | status | doctor | retry-media | open | take-over | grant | install | uninstall | here]"; exit 64 ;;
 esac

@@ -1259,10 +1259,16 @@ def render(con, archive):
     d = sqlite3.connect(tmp)
     with d:
         con.backup(d)
+    d.execute("PRAGMA journal_mode=DELETE")   # a plain file: readers then leave no -wal/-shm behind in iCloud
     d.close()
     shutil.copyfile(tmp, os.path.join(archive, "messages.db.part"))
     os.replace(os.path.join(archive, "messages.db.part"), os.path.join(archive, "messages.db"))
     os.remove(tmp)
+    for leftover in ("messages.db-wal", "messages.db-shm"):   # belonged to the file just replaced
+        try:
+            os.remove(os.path.join(archive, leftover))
+        except OSError:
+            pass
     return {"files_written": written, "conversations": len(stats), "messages": total}
 
 
@@ -1333,12 +1339,14 @@ def run_source(args, source, fn):
 #
 # A compact copy of the archive for Google Drive (where AIs read it through the Drive connector):
 # all text (Markdown + messages.db), photos shrunk, documents/PDFs/voice notes as-is, no videos or
-# stickers. Built locally in STATE/drive/ (only changed files are redone), then `rclone copy`
-# (never deletes on Drive). Settings: archive/_sync/config.json "drive" (see DRIVE_DEFAULTS).
+# stickers. Built locally in STATE/drive/ (only changed files are redone), then copied (never deletes on
+# Drive) into Google Drive for desktop's "My Drive" folder when that app is signed in, else with
+# `rclone copy` to an rclone remote. Settings: archive/_sync/config.json "drive" (see DRIVE_DEFAULTS).
 
 DRIVE_DEFAULTS = {
     "enabled": True,
-    "remote": "gdrive:ChatGPT resources/whatsapp-archive",   # rclone remote:path
+    "folder": "ChatGPT resources/whatsapp-archive",          # path inside My Drive
+    "remote": "gdrive:ChatGPT resources/whatsapp-archive",   # rclone remote:path, used only without Drive for desktop
     "photo_max_px": 1280,      # longest side; 0 = copy photos as they are
     "photo_quality": 60,       # JPEG quality for shrunk photos
     "photos": True, "videos": False, "audio": True, "pdfs": True, "documents": True,
@@ -1408,8 +1416,9 @@ def build_drive_copy(archive, out=DRIVE_DIR):
                 stats["photos"] += 1
             elif f == "messages.db":
                 tmp = dst + ".part"
-                sqlite_snapshot(src, tmp)
+                shutil.copyfile(src, tmp)   # the published file is complete on disk (written whole, then renamed)
                 c = sqlite3.connect(tmp)
+                c.execute("PRAGMA journal_mode=DELETE")
                 c.execute("VACUUM")
                 c.close()
                 os.replace(tmp, dst)
@@ -1443,8 +1452,47 @@ def rclone_bin():
                                            if os.path.isfile(p)), None)
 
 
+def drive_desktop_root():
+    """'My Drive' of Google Drive for desktop, when it's signed in on this Mac (first account found)."""
+    base = os.path.expanduser("~/Library/CloudStorage")
+    try:
+        accounts = sorted(d for d in os.listdir(base) if d.startswith("GoogleDrive-"))
+    except OSError:
+        return None
+    for a in accounts:
+        for name in ("My Drive", "Meine Ablage", "Mi unidad", "Mon Drive"):
+            p = os.path.join(base, a, name)
+            if os.path.isdir(p):
+                return p
+    return None
+
+
+def drive_destination(archive):
+    """('desktop', folder) when Google Drive for desktop is signed in, else ('rclone', remote:path)."""
+    s = drive_settings(archive)
+    root = drive_desktop_root()
+    if root:
+        return "desktop", os.path.join(root, s.get("folder") or DRIVE_DEFAULTS["folder"])
+    return "rclone", s["remote"]
+
+
 def upload_drive(archive, out=DRIVE_DIR):
     s = drive_settings(archive)
+    kind, dest = drive_destination(archive)
+    if kind == "desktop":   # Drive for desktop uploads it; copy only new/changed files, never delete
+        sent = 0
+        for root, _, files in os.walk(out):
+            for f in files:
+                if f.endswith(".part"):
+                    continue
+                src = os.path.join(root, f)
+                dst = os.path.join(dest, os.path.relpath(src, out))
+                if _newer(src, dst):
+                    os.makedirs(os.path.dirname(dst), exist_ok=True)
+                    shutil.copy2(src, dst + ".part")
+                    os.replace(dst + ".part", dst)
+                    sent += 1
+        return {"uploaded_files": sent, "remote": dest, "via": "Google Drive for desktop"}
     rc = rclone_bin()
     if not rc:
         raise RuntimeError("rclone isn't installed (run.sh drive-setup)")
@@ -1456,7 +1504,10 @@ def upload_drive(archive, out=DRIVE_DIR):
     r = subprocess.run([rc, "copy", out, remote, "--stats-one-line", "--stats", "0", "-v",
                         "--exclude", "*.part"], capture_output=True, text=True)
     if r.returncode != 0:
-        raise RuntimeError("rclone copy failed: %s" % (r.stderr.strip().splitlines() or ["?"])[-1])
+        err = (r.stderr.strip().splitlines() or ["?"])[-1]
+        if "empty token" in err or "reconnect" in err or "invalid_grant" in err:
+            err = "Google sign-in missing or expired: sign in to Google Drive for desktop (preferred) or run.sh drive-setup"
+        raise RuntimeError("rclone copy failed: %s" % err)
     sent = len(re.findall(r": Copied \(", r.stderr))
     return {"uploaded_files": sent, "remote": remote}
 
@@ -1626,15 +1677,24 @@ def cmd_doctor(args):
     cfg = load_config(ARCHIVE)
     print("  primary Mac: %s (this Mac: %s)" % (cfg.get("primary") or "not set", host_id()))
     print("Google Drive copy")
-    ds = drive_settings(ARCHIVE)
-    rc = rclone_bin()
-    has_remote = bool(rc) and (ds["remote"].split(":", 1)[0] + ":") in subprocess.run(
-        [rc, "listremotes"], capture_output=True, text=True).stdout.split()
-    print("  %s rclone + remote → %s" % ("✅" if has_remote else "· ", ds["remote"]) +
-          ("" if has_remote else "   (run.sh drive-setup, one time)"))
+    kind, dest = drive_destination(ARCHIVE)
+    if kind == "desktop":
+        print("  ✅ Google Drive for desktop → %s" % dest)
+    else:
+        rc = rclone_bin()
+        name = dest.split(":", 1)[0]
+        has_remote = bool(rc) and (name + ":") in subprocess.run(
+            [rc, "listremotes"], capture_output=True, text=True).stdout.split()
+        if has_remote:   # a remote whose browser sign-in never finished has no token
+            show = subprocess.run([rc, "config", "show", name], capture_output=True, text=True).stdout
+            has_remote = bool(re.search(r"^token = \S", show, re.M))
+        print("  %s rclone remote → %s" % ("✅" if has_remote else "· ", dest) +
+              ("" if has_remote else "   (easiest: open Google Drive for desktop and sign in; or run.sh drive-setup)"))
     last = os.path.join(STATE, "drive", "last-upload")
     if os.path.exists(last):
         print("  ✅ last upload %s" % open(last).read().strip())
+    else:
+        print("  ·  nothing uploaded yet")
     return 0 if ok else 1
 
 

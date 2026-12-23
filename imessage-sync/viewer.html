@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Messages</title><link rel="icon" href="data:,">
+<style>
+:root{color-scheme:light dark;--bg:#fff;--side:#f4f4f5;--fg:#17171a;--mut:#696970;--line:#dedee2;--sel:#0a6be0;--theirs:#e8e8ec;--mine:#0a6be0;--sms:#1d7d3c;--wa:#0b7a6c;--mark:#ffe08a;--hover:#e7e7ea}
+@media(prefers-color-scheme:dark){:root{--bg:#18181b;--side:#202024;--fg:#f0f0f2;--mut:#a0a0a8;--line:#36363c;--theirs:#323238;--mark:#7a5c00;--hover:#2b2b31}}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{font:15px/1.4 -apple-system,system-ui,sans-serif;background:var(--bg);color:var(--fg);display:grid;grid-template-columns:340px minmax(0,1fr);overflow:hidden}
+button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:2px solid var(--sel);outline-offset:-2px}
+[hidden]{display:none!important}
+aside{background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.top{padding:12px 12px 8px}
+input{width:100%;height:36px;padding:0 12px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
+.tabs{display:flex;gap:4px;margin-top:8px}
+.tabs button{padding:5px 11px;border-radius:8px;color:var(--mut);font-size:13px}
+.tabs button:hover{background:var(--hover)}.tabs [aria-pressed=true]{background:var(--bg);color:var(--fg);box-shadow:0 0 0 1px var(--line)}
+#list{flex:1;overflow-y:auto;padding:0 8px 8px}
+.row{display:block;width:100%;text-align:left;padding:9px 10px;border-radius:9px}
+.row:hover{background:var(--hover)}.row[aria-current=true]{background:var(--sel);color:#fff}
+.row[aria-current=true] *{color:#fff}
+.r1{display:flex;gap:8px;align-items:baseline}.r1 b{font-weight:600;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.r1 time{font-size:12px;color:var(--mut);white-space:nowrap}
+.tag{font-size:11px;color:var(--mut);border:1px solid var(--line);border-radius:5px;padding:0 5px}
+.r2{font-size:13px;color:var(--mut);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.sec{font-size:12px;color:var(--mut);padding:12px 10px 4px}
+#fresh{font-size:12px;color:var(--mut);padding:8px 14px;border-top:1px solid var(--line)}#fresh .late{color:var(--fg);font-weight:600}
+main{display:flex;flex-direction:column;min-width:0;min-height:0}
+header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:1px solid var(--line);min-height:57px}
+header h1{font-size:16px;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#who{flex:1;min-width:0}#who div{font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#find{width:190px;height:32px}#day{width:140px;height:32px;padding:0 8px}
+#back{display:none;color:var(--sel)}
+#log{flex:1;overflow-y:auto;padding:12px 18px 20px;overflow-anchor:none}
+.day{text-align:center;font-size:12px;color:var(--mut);margin:20px 0 8px}
+.ev{text-align:center;font-size:12px;color:var(--mut);margin:6px auto;max-width:70%}
+.m{display:flex;flex-direction:column;align-items:flex-start;margin-top:2px}.m.me{align-items:flex-end}.m.first{margin-top:11px}
+.who{font-size:12px;color:var(--mut);margin:0 12px 2px}
+.b{max-width:min(70%,600px);background:var(--theirs);border-radius:17px;padding:7px 12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.me .b{background:var(--mine);color:#fff}.me.sms .b{background:var(--sms)}.me.wa .b{background:var(--wa)}.b a{color:inherit;text-decoration:underline}
+.meta{font-size:11px;color:var(--mut);margin:2px 12px 0}
+.re{font-size:12px;margin:2px 8px 0;padding:1px 8px;border:1px solid var(--line);border-radius:99px}
+.q{max-width:min(60%,500px);text-align:left;font-size:12px;color:var(--mut);border:1px solid var(--line);border-radius:12px;padding:4px 10px;margin-bottom:3px;overflow-wrap:anywhere}
+.q:hover{background:var(--hover)}
+.pic{display:block;max-width:min(70%,340px);margin-top:2px}.pic img{display:block;max-width:100%;max-height:380px;min-height:40px;border-radius:14px;background:var(--theirs)}
+video{max-width:min(70%,420px);max-height:400px;border-radius:14px;margin-top:2px;background:#000}audio{margin-top:2px;max-width:70%}
+.file{display:inline-block;max-width:70%;border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-top:2px;color:inherit;overflow-wrap:anywhere}
+.gone{color:var(--mut);border-style:dashed;font-size:13px}
+.att{display:contents}
+.hit .b,.hit .file,.hit img{outline:3px solid #f0b429;outline-offset:2px}
+mark{background:var(--mark);color:inherit;border-radius:3px}
+.empty{margin:auto;padding:40px 20px;text-align:center;color:var(--mut);max-width:420px}
+#jump{position:absolute;right:24px;bottom:22px;background:var(--sel);color:#fff;border-radius:99px;padding:8px 15px;font-size:13px;box-shadow:0 2px 8px #0004}
+#box{position:fixed;inset:0;background:#000d;display:flex;align-items:center;justify-content:center;z-index:5}
+#box img{max-width:94vw;max-height:94vh}
+@media(max-width:760px){body{grid-template-columns:minmax(0,1fr)}main{display:none}body.chat aside{display:none}body.chat main{display:flex}#back{display:block}header{padding:10px 12px;flex-wrap:wrap}#who{flex:1 1 60%}#find{flex:1}.b{max-width:84%}}
+</style></head>
+<body>
+<aside>
+ <div class="top"><input id="q" type="search" placeholder="Search people and messages" aria-label="Search people and messages" autocomplete="off">
+ <div class="tabs" id="apps" hidden><button data-a="" aria-pressed="true">Both</button><button data-a="imessage" aria-pressed="false">iMessage</button><button data-a="whatsapp" aria-pressed="false">WhatsApp</button></div>
+ <div class="tabs" id="tabs"><button data-k="" aria-pressed="true">All</button><button data-k="person" aria-pressed="false">People</button><button data-k="group" aria-pressed="false">Groups</button><button data-k="service" aria-pressed="false">Other</button></div></div>
+ <div id="list"></div><div id="fresh"></div>
+</aside>
+<main>
+ <header hidden id="hd"><button id="back">Back</button><div id="who"><h1></h1><div></div></div>
+ <input id="find" type="search" placeholder="Search this chat" aria-label="Search this chat" autocomplete="off"><input id="day" type="date" aria-label="Jump to date" title="Jump to date"></header>
+ <div id="log" tabindex="-1"><div class="empty">Choose a conversation to read it.</div></div>
+ <button id="jump" hidden>Jump to latest</button>
+</main>
+<div id="box" hidden role="dialog" aria-label="Photo"><img alt=""></div>
+<script>
+'use strict';
+const $=s=>document.querySelector(s),log=$('#log'),list=$('#list');
+const APP={imessage:'iMessage',whatsapp:'WhatsApp'},keyOf=c=>c.app+':'+c.folder;
+let convs=[],byFolder=new Map(),app=new URLSearchParams(location.search).get('app')||'',kind='',cur=null,pageState=null,seq=0,sseq=0,shown=0,loading=false;
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+async function api(p,a){const u=new URLSearchParams();for(const k in a||{})if(a[k]!=null&&a[k]!=='')u.set(k,a[k]);
+ let r;try{r=await fetch('/api/'+p+'?'+u)}catch{throw{error:'The message viewer has stopped.',fix:'In Backstage, open iMessage sync and press Launch, then reload this page.'}}
+ const j=await r.json();if(!r.ok)throw j;return j}
+// Times are shown exactly as recorded (the clock on your Mac at that moment).
+const D=s=>new Date(+s.slice(0,4),s.slice(5,7)-1,+s.slice(8,10),+s.slice(11,13),+s.slice(14,16));
+const hm=s=>D(s).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+const midnight=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate());
+const ago=s=>Math.round((midnight(new Date)-midnight(D(s)))/864e5);
+const dayName=s=>{const n=ago(s);return n===0?'Today':n===1?'Yesterday':D(s).toLocaleDateString([], {weekday:'long',day:'numeric',month:'long',year:D(s).getFullYear()===new Date().getFullYear()?undefined:'numeric'})};
+const when=s=>{const n=ago(s);return n===0?hm(s):n===1?'Yesterday':n>0&&n<7?D(s).toLocaleDateString([], {weekday:'short'}):D(s).toLocaleDateString([], {day:'numeric',month:'short',year:D(s).getFullYear()===new Date().getFullYear()?undefined:'2-digit'})};
+const problem=e=>{const d=el('div','empty');d.append(el('b','',e.error||'Something went wrong.'),el('div','',e.fix||''));return d};
+const media=p=>'/files/'+cur.split(':')[0]+'/'+p.split('/').map(encodeURIComponent).join('/');
+
+function marked(node,text,words){if(!words||!words.length){node.append(text);return}
+ const re=new RegExp('('+words.map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')','gi');
+ text.split(re).forEach((p,i)=>node.append(i%2?el('mark','',p):p))}
+function linked(node,text,words){let i=0;for(const m of text.matchAll(/https?:\/\/[^\s<>"]+/g)){const u=m[0].replace(/[.,;:!?)\]]+$/,'');
+ marked(node,text.slice(i,m.index),words);const a=el('a','',u);a.href=u;a.target='_blank';a.rel='noopener noreferrer';node.append(a);i=m.index+u.length}
+ marked(node,text.slice(i),words)}
+
+function row(c){const b=el('button','row');b.dataset.f=keyOf(c);if(cur===keyOf(c))b.setAttribute('aria-current','true');
+ const t=el('div','r1');t.append(el('b','',c.name));if(c.app==='whatsapp'&&!app)t.append(el('span','tag','WhatsApp'));t.append(el('time','',when(c.at)));
+ const who=c.mine?'Me: ':c.kind==='group'&&c.sender?c.sender.split(' ')[0]+': ':'';
+ b.append(t,el('div','r2',who+c.preview));b.onclick=()=>go(keyOf(c));return b}
+const plain=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function matches(q){const w=plain(q),d=q.replace(/\D/g,'');return convs.filter(c=>(!app||c.app===app)&&(!kind||c.kind===kind)&&(!w||plain(c.name).includes(w)||c.handles.some(h=>h.toLowerCase().includes(w)||d.length>3&&h.includes(d))))}
+function more(){const q=$('#q').value.trim();if(q)return;const a=matches('');const f=document.createDocumentFragment();a.slice(shown,shown+120).forEach(c=>f.append(row(c)));shown+=120;list.append(f)}
+async function draw(){const q=$('#q').value.trim(),n=++sseq;
+ if(!q){list.replaceChildren();shown=0;more();if(!list.children.length)list.append(el('div','sec','Nothing here.'));return}
+ const names=matches(q),f=document.createDocumentFragment();
+ if(names.length){f.append(el('div','sec','Conversations'));names.slice(0,12).forEach(c=>f.append(row(c)))}
+ const s=el('div','sec','Searching messages…');f.append(s);list.replaceChildren(f);
+ try{const r=await api('search',{q,app});if(n!==sseq)return;hits(list,s,r,true)}catch(e){if(n===sseq)s.replaceWith(problem(e))}}
+function hits(box,s,r,names){const a=r.results.filter(x=>!names||!kind||x.kind===kind);
+ s.textContent=a.length?(r.more?'Newest '+a.length+' matching messages':a.length===1?'1 matching message':a.length+' matching messages'):'No matching messages';
+ a.forEach(x=>{const b=el('button','row'),t=el('div','r1'),p=el('div','r2');t.append(el('b','',names?x.name:x.sender));if(names&&x.app==='whatsapp'&&!app)t.append(el('span','tag','WhatsApp'));t.append(el('time','',when(x.at)));
+  if(names)p.append(x.sender+': ');marked(p,x.text,r.words);b.append(t,p);b.onclick=()=>go(keyOf(x),x.id);box.append(b)})}
+
+function go(f,id){const h='#'+encodeURIComponent(f)+(id?'/'+id:'');if(location.hash===h)route();else location.hash=h}
+function route(){const m=location.hash.slice(1).split('/');const f=decodeURIComponent(m[0]||'');
+ if(!f){cur=null;document.body.classList.remove('chat');return}open(f,m[1])}
+async function open(f,id,date){const c=byFolder.get(f);if(!c){log.replaceChildren(problem({error:'That conversation is no longer in the archive.'}));return}
+ const n=++seq;if(cur!==f){$('#day').value=''}cur=f;document.body.classList.add('chat');$('#hd').hidden=false;$('#find').value='';
+ $('#who h1').textContent=c.name;$('#who div').textContent=[APP[c.app],...c.handles].join(', ');document.title=c.name;
+ list.querySelectorAll('[data-f]').forEach(b=>b.dataset.f===f?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current'));
+ log.replaceChildren(el('div','empty','Loading…'));$('#jump').hidden=true;
+ try{const r=await api('messages',{app:c.app,folder:c.folder,around:id,date});if(n!==seq)return;
+  if(!r.messages.length){log.replaceChildren(el('div','empty',date?'Nothing in this chat on or after that date.':'No messages.'));$('#jump').hidden=!date;return}
+  pageState={ms:r.messages,older:r.older,newer:r.newer,focus:r.focus,multi:c.kind==='group'||c.folder==='~unfiled',app:c.app,folder:c.folder,nodes:new Map()};paint();
+  const t=r.focus&&log.querySelector('[data-id="'+r.focus+'"]');
+  if(t){t.scrollIntoView({block:date?'start':'center'});stick=false;anchor={id:String(r.focus),top:t.getBoundingClientRect().top}}
+  else{stick=true;log.scrollTop=log.scrollHeight}
+ }catch(e){if(n===seq)log.replaceChildren(problem(e))}}
+
+function attach(a){const label={photos:'Photo',videos:'Video',audio:'Audio',pdfs:'PDF'}[a.kind]||'File';
+ const gone=t=>el('div','file gone',label+(a.name?' ('+a.name+')':'')+t);
+ if(!a.path)return gone(' is still in iCloud, not in the archive yet');
+ const u=media(a.path);
+ if(a.kind==='photos'){const b=el('button','pic'),i=el('img');i.loading='lazy';i.alt=a.name||'Photo';i.src=u;b.append(i);
+  b.onclick=()=>{$('#box img').src=u;$('#box').hidden=false};i.onerror=()=>b.replaceWith(gone(' couldn’t be loaded'));return b}
+ if(a.kind==='videos'||a.kind==='audio'){const v=el(a.kind==='videos'?'video':'audio');v.controls=true;v.preload=a.kind==='videos'?'metadata':'none';v.src=u;v.onerror=()=>v.replaceWith(gone(' couldn’t be loaded'));return v}
+ const l=el('a','file',label+': '+(a.name||a.path.split('/').pop()));l.href=u;l.target='_blank';return l}
+function paint(){const s=pageState,f=document.createDocumentFragment();let day='',prev=null;
+ if(!s.older)f.append(el('div','day','Start of this conversation in the archive'));
+ s.ms.forEach((m,i)=>{const d=m.at.slice(0,10);if(d!==day){f.append(el('div','day',dayName(m.at)));day=d;prev=null}
+  if(m.event||m.unsent&&!m.text||!m.text&&!m.atts.length){if(m.unsent||m.event&&m.text)f.append(el('div','ev',m.text||(m.mine?'You':m.sender)+' unsent a message'));return}
+  const key=m.mine?'me':m.sender,first=!prev||prev.key!==key||D(m.at)-D(prev.at)>6e5;
+  const w=el('div','m'+(m.mine?' me':'')+(first?' first':'')+(m.service&&m.service!=='iMessage'?(m.service==='WhatsApp'?' wa':' sms'):'')+(s.focus===m.id?' hit':''));w.dataset.id=m.id;w.title=dayName(m.at)+', '+hm(m.at);
+  if(first&&!m.mine&&s.multi)w.append(el('div','who',m.sender));
+  if(m.quote){const q=el('button','q',m.quote.sender+': '+m.quote.text);q.onclick=()=>go(cur,m.quote.id);w.append(q)}
+  m.atts.forEach((a,k)=>{const id=m.id+'/'+k;if(!s.nodes.has(id)){const h=el('div','att');h.append(attach(a));s.nodes.set(id,h)}w.append(s.nodes.get(id))});
+  if(m.text){const b=el('div','b');linked(b,m.text);w.append(b)}
+  if(m.reactions.length){const r=el('div','re',m.reactions.map(x=>x[0]).join(' '));r.title=m.reactions.map(x=>x[1]+' '+x[0]).join(', ');w.append(r)}
+  const nx=s.ms[i+1],end=!nx||nx.mine!==m.mine||nx.sender!==m.sender||D(nx.at)-D(m.at)>6e5||nx.at.slice(0,10)!==d;
+  const notes=[end?hm(m.at):'',m.edited?'Edited':'',m.unsent?'Later unsent':''].filter(Boolean);
+  if(notes.length)w.append(el('div','meta',notes.join(' · ')));f.append(w);prev={key,at:m.at}});
+ log.replaceChildren(f);$('#jump').hidden=!s.newer}
+async function extend(up){const s=pageState;if(!s||loading||!(up?s.older:s.newer))return;loading=true;const n=seq,e=up?s.ms[0]:s.ms[s.ms.length-1];
+ try{const r=await api('messages',{app:s.app,folder:s.folder,[up?'before':'after']:e.ns+','+e.id});if(n!==seq)return;
+  mark();
+  if(up){s.ms=r.messages.concat(s.ms);s.older=r.older}else{s.ms=s.ms.concat(r.messages);s.newer=r.newer}
+  paint();hold()}catch{}finally{loading=false}}
+log.addEventListener('scroll',()=>{mark();if(log.scrollTop<500)extend(true);else if(log.scrollHeight-log.scrollTop-log.clientHeight<500)extend(false)});
+// Photos arriving late change heights. Hold the message being read (or the bottom) in place.
+let stick=true,anchor=null;
+function mark(){if(!pageState)return;const top=log.getBoundingClientRect().top;stick=!pageState.newer&&log.scrollHeight-log.scrollTop-log.clientHeight<60;
+ for(const m of log.querySelectorAll('.m')){const r=m.getBoundingClientRect();if(r.bottom>top){anchor={id:m.dataset.id,top:r.top};return}}}
+function hold(){if(!pageState)return;if(stick&&!pageState.newer){log.scrollTop=log.scrollHeight;return}
+ const m=anchor&&log.querySelector('.m[data-id="'+anchor.id+'"]');if(m)log.scrollTop+=m.getBoundingClientRect().top-anchor.top}
+for(const t of['load','loadedmetadata'])log.addEventListener(t,hold,true);
+list.addEventListener('scroll',()=>{if(list.scrollHeight-list.scrollTop-list.clientHeight<400)more()});
+
+const later=(f,ms)=>{let t;return()=>{clearTimeout(t);t=setTimeout(f,ms)}};
+$('#q').oninput=later(draw,180);
+$('#find').oninput=later(async()=>{const q=$('#find').value.trim(),f=cur;if(!q){open(f);return}const n=++seq;
+ pageState=null;const s=el('div','sec','Searching…');log.replaceChildren(s);$('#jump').hidden=true;
+ try{const r=await api('search',{q,app:byFolder.get(f).app,folder:byFolder.get(f).folder});if(n===seq)hits(log,s,r,false)}catch(e){if(n===seq)log.replaceChildren(problem(e))}},180);
+$('#day').onchange=()=>{const v=$('#day').value;if(v&&cur)open(cur,null,v)};
+$('#jump').onclick=()=>{$('#day').value='';go(cur)};
+$('#back').onclick=()=>{location.hash=''};
+$('#box').onclick=()=>{$('#box').hidden=true};
+$('#tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;kind=b.dataset.k;for(const x of $('#tabs').children)x.setAttribute('aria-pressed',x===b);draw()};
+addEventListener('keydown',e=>{if(e.key==='Escape'){$('#box').hidden=true}
+ else if((e.key==='/'&&!/INPUT/.test(e.target.tagName))||(e.key==='k'&&e.metaKey)){e.preventDefault();$('#q').focus();$('#q').select()}
+ else if((e.key==='ArrowDown'||e.key==='ArrowUp')&&(list.contains(e.target)||e.target===$('#q'))){const b=[...list.querySelectorAll('button')],i=b.indexOf(e.target)+(e.key==='ArrowDown'?1:-1);e.preventDefault();(b[i]||$('#q')).focus()}});
+let newest='';
+async function load(){const r=await api('conversations');convs=r.conversations;byFolder=new Map(convs.map(c=>[keyOf(c),c]));
+ const f=$('#fresh'),apps=Object.keys(r.newest);f.replaceChildren();$('#apps').hidden=apps.length<2;if(app&&!r.newest[app])app='';
+ for(const k of apps){const s=r.newest[k];if(!s)continue;const late=ago(s)>2;f.append(el('div',late?'late':'',APP[k]+' up to '+dayName(s)+', '+hm(s)+(late?'. Its sync may be behind.':'')))}
+ for(const k in r.problems)f.append(el('div','late',APP[k]+(r.problems[k]==='blocked'?': macOS is blocking the archive. In Backstage, press Fix problems on its sync.':': archive busy, try again in a moment.')));
+ const s=JSON.stringify(r.newest),ch=newest&&newest!==s;newest=s;return ch}
+for(const x of $('#apps').children)x.setAttribute('aria-pressed',x.dataset.a===app);
+$('#apps').onclick=e=>{const b=e.target.closest('button');if(!b)return;app=b.dataset.a;for(const x of $('#apps').children)x.setAttribute('aria-pressed',x===b);draw()};
+addEventListener('hashchange',route);
+// A sync may have finished while this tab was in the background: pick up the new messages.
+addEventListener('focus',async()=>{try{if(await load()){if(!$('#q').value.trim())draw();if(cur&&pageState&&!pageState.newer&&stick)open(cur)}}catch{}});
+load().then(()=>{draw();route();if(!location.hash)$('#q').focus()}).catch(e=>list.replaceChildren(problem(e)));
+</script></body></html>

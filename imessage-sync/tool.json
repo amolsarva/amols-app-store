@@ -15,12 +15,12 @@
     "launchd"
   ],
   "color": "linear-gradient(135deg, #3b2f8f, #1f6feb)",
-  "summary": "Every night, your whole iMessage history becomes a folder people and AIs can read: Markdown per person and per day, a searchable database, and photos, videos and PDFs sorted and shrunk.",
-  "story": "Messages hides your conversations in a database no other app can open and quietly offloads old photos. iMessage Sync copies everything out every night and never forgets, even after you clean up Messages. It heals itself: catches up after sleep, retries with backoff, and a doctor command tells you exactly what to fix.",
+  "summary": "Every night, your whole iMessage history becomes a folder people and AIs can read, and a private page on your Mac where you can browse and search it as chats (WhatsApp too). Markdown per person and per day, a searchable database, and photos, videos and PDFs sorted and shrunk.",
+  "story": "Messages hides your conversations in a database no other app can open and quietly offloads old photos. iMessage Sync copies everything out every night and never forgets, even after you clean up Messages. It heals itself: catches up after sleep, retries with backoff, and a doctor command tells you exactly what to fix. The built-in viewer opens the archive like a chat app: search every message, jump to a date, see the photos.",
   "launcher": {
     "entry": "run.sh",
     "short": "Nightly archive of every conversation, for people and AIs",
-    "long": "Every night: all conversations to Markdown + a searchable SQLite db, attachments sorted by type (photos/videos/PDFs/audio) and shrunk. Self-healing schedule, dashboard, doctor, per-person pipelines."
+    "long": "Every night: all conversations to Markdown + a searchable SQLite db, attachments sorted by type (photos/videos/PDFs/audio) and shrunk. Self-healing schedule, dashboard, doctor, per-person pipelines. Browse it all as chats with view.sh (run.sh view)."
   },
   "installs": [
     {
@@ -37,6 +37,21 @@
       "auto": false,
       "note": "rebuilding the helper gives it a new signature, so macOS drops its Full Disk Access grant: re-add it afterwards (run.sh grant)",
       "first_run": "record"
+    },
+    {
+      "id": "imessage-viewer-agent",
+      "what": "LaunchAgent com.amol.imessage-viewer running a copy of the message viewer (http://127.0.0.1:47823, this Mac only) for iMessage and WhatsApp",
+      "present": [
+        "agent:com.amol.imessage-viewer"
+      ],
+      "sources": [
+        "imessage_viewer.py",
+        "viewer.html",
+        "install-viewer.sh"
+      ],
+      "update": "install-viewer.sh",
+      "auto": true,
+      "note": "never touches the helper app or its Full Disk Access"
     }
   ],
   "store_path": "imessage-sync/",

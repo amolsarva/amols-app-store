@@ -6,6 +6,7 @@
 #   release.sh --go         everything below, including GitHub + amolsarva.com, then verify live
 #
 # The chain (in order; each step stops the release if it fails):
+#   0. Catch up    pull what another Mac or agent pushed to GitHub, so publishing can't undo it
 #   1. Python      python-guard: Homebrew python3 + Tk for its current version + tool venvs current
 #   2. Catalog     build_catalog.py → README tables, amolsarva.com/scripts app list, launcher.json,
 #                  .gitignore block for non-public tools, announcement drafts
@@ -46,6 +47,26 @@ die()  { echo "✗ $*"; echo "Release stopped. Fix the above, then run again: $0
 WARN=0; warn() { echo "⚠️  $*"; WARN=$((WARN+1)); }
 
 echo "mac-scripts release · $(date '+%F %T') · mode=$MODE · $(hostname -s 2>/dev/null)"
+
+# Without this, anything pushed from elsewhere (e.g. an app added straight to GitHub) would drop off the
+# store page when this Mac rebuilds it from its own older files. Generated files are reset first because
+# step 2 rebuilds them; everything else local is kept (autostash).
+step "0. Catch up with GitHub"
+branch="$(git branch --show-current)"
+https="$(git remote get-url origin | sed -E 's#^git@github.com:#https://github.com/#')"
+if ! git fetch -q "$https" "+refs/heads/$branch:refs/remotes/origin/$branch"; then
+  [[ $MODE == go ]] && die "can't reach GitHub to check for newer work"; warn "could not check GitHub for newer work"
+elif [[ "$(git rev-list --count "HEAD..origin/$branch")" == 0 ]]; then echo "  ✓ nothing newer on GitHub"
+else
+  git log --format='  newer on GitHub: %h %ad %s' --date=short "HEAD..origin/$branch"
+  if [[ $MODE != go ]]; then warn "this Mac is behind GitHub (a release will pull this first)"
+  else
+    git checkout -q HEAD -- supporting-files/scripts.html supporting-files/catalog/store.json supporting-files/catalog/launcher.json || die "could not reset generated files"
+    git rebase -q --autostash "origin/$branch" || { git rebase --abort 2>/dev/null; die "GitHub and this Mac changed the same lines; merge by hand"; }
+    [[ -z "$(git diff --name-only --diff-filter=U)" ]] || die "pulled, but your local edits clash with it (kept in 'git stash list'): $(git diff --name-only --diff-filter=U | tr '\n' ' ')"
+    echo "  ✓ pulled"
+  fi
+fi
 
 step "1. Python (python-guard)"
 if [[ $MODE == dry ]]; then /bin/bash "$REPO/python-guard/pyenv.sh" doctor || warn "Python needs repair (the release will run: python-guard/run.sh ensure)"

@@ -17,6 +17,8 @@ offloads old photos to iCloud. iMessage Sync copies everything out every night:
   Real problems (like a missing permission) send a notification that says what to do. If iCloud briefly locks the job's own source files, the self-update step skips and retries next hour instead of looping, and `job.log` rotates at 5 MB.
 - **A dashboard and a doctor.** `status.html` shows every run, stage by stage. `run.sh doctor`
   checks permissions, disk space, the job and the primary Mac, and prints the fix for anything wrong.
+- **Read it like a chat app.** `run.sh view` (or **Browse messages** on the dashboard) opens your archive
+  as conversations in the browser: search every message, jump to a date, see photos and videos.
 - **Hooks for your own projects.** After each run it can rebuild a per-person export and run your
   scripts (for example a website or a story built from one conversation), only when there's something new.
 
@@ -36,6 +38,7 @@ a while if you have years of photos. Nightly runs are time-boxed to 40 minutes o
 | `run.sh …` | Does |
 |---|---|
 | `now` | Run immediately (through the nightly job, so it has its permission) and show live output |
+| `view` | Browse and search the archive as chats in your browser |
 | `status` | One-screen summary: last run, errors and fixes, counts, media queue |
 | `doctor` | Checks everything and explains fixes |
 | `open` | Opens the dashboard |
@@ -69,10 +72,25 @@ Optional, per archive (not in this repo):
 - `_sync/post_run.py`: a hook the job runs after every sync with `SYNC_RC`, `BRCTL_STATUS`,
   `IMESSAGE_SYNC_SCRIPT` and `IMESSAGE_SYNC_ARCHIVE` set. Its failures are logged and ignored.
 
+## The message viewer
+
+It also shows the [WhatsApp Sync](../whatsapp-sync/) archive when there is one: both lists together, or one app
+at a time. The archives stay separate; only this page is shared.
+
+One fixed page (`viewer.html`) and a small read-only server (`imessage_viewer.py`, standard library only)
+that reads the archive database and media folder directly. No pages are generated. The first `view` or
+`open` installs it as a LaunchAgent (`com.amol.imessage-viewer`) at `http://127.0.0.1:47823/`; change the
+port with `IMESSAGE_VIEWER_PORT`. It shows what the last sync saved, and works on a second Mac that only
+has the shared archive.
+
+It answers this Mac only: other devices can't connect and other websites are refused. There is no password,
+so programs and other user accounts on the same Mac could read it while it runs.
+Remove it with `bash imessage-sync/install-viewer.sh --uninstall`.
+
 ## Privacy
 
 Nothing leaves your Mac except through your own iCloud Drive, if the archive sits there.
-No network calls. Read-only access to Messages: it never changes or deletes anything in the Messages app.
+No calls to the internet; the viewer listens on this Mac only. Read-only access to Messages: it never changes or deletes anything in the Messages app.
 
 Requirements: macOS 13+, Python 3.9+ (built in with Command Line Tools). ffmpeg is optional (smaller videos).
 

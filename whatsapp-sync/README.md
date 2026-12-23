@@ -18,6 +18,11 @@ has four ways in, from easiest to most complete, and merges them all into one ne
 Run any of them on either Mac. Each Mac writes what it found to `_sync/drops/<Mac>.db` in the archive;
 the *primary* Mac (first to run, or `run.sh take-over`) merges every drop and writes the folder.
 
+
+**Read it like a chat app:** `run.sh view` opens your WhatsApp archive in the message viewer it shares with
+[iMessage Sync](../imessage-sync/): one page for both, together or one at a time, with search across them.
+The two archives and their syncs stay separate; only the reading page is common.
+
 ## Set up (one line)
 
 ```bash
@@ -51,13 +56,18 @@ Plan B (iPhone) and Plan C (QR link) are options b and c in the menu.
 
 ## Google Drive copy (compact)
 
-After each scheduled run the primary Mac refreshes a slim copy and uploads only what changed (rclone
-`copy`, never deletes) to **My Drive › ChatGPT resources › whatsapp-archive**, next to the iMessage archive,
-where AIs reach it through the Drive connector. It keeps all text (`messages.db`, Markdown), photos shrunk to
-1280 px, PDFs, documents and voice notes; videos and stickers stay on the Mac (about 120 MB instead of 270 MB
-in Dec 2026). One time per Mac: `run.sh drive-setup` (installs rclone, browser sign-in, first upload). Then
-`run.sh drive` any time. Change what goes in `archive/_sync/config.json` → `"drive"` (e.g. `"videos": true`,
-`"photo_max_px": 0`, `"remote": "gdrive:Some/Folder"`, `"enabled": false`).
+After each scheduled run the primary Mac refreshes a slim copy and uploads only what changed (never deletes)
+to **My Drive › ChatGPT resources › whatsapp-archive**, next to the iMessage archive, where AIs reach it
+through the Drive connector. It keeps all text (`messages.db`, Markdown), photos shrunk to 1280 px, PDFs,
+documents and voice notes; videos and stickers stay on the Mac (about 145 MB instead of 300 MB in Dec 2026).
+
+How it gets there: if **Google Drive for desktop** is signed in on the Mac, the copy goes into its My Drive
+folder and the app uploads it (preferred: no tokens to expire). Otherwise it uses an rclone remote named
+`gdrive:`. One time per Mac: `run.sh drive-setup` (opens Google Drive for desktop to sign in; `run.sh
+drive-setup rclone` for the rclone route, whose shared Google sign-in is rate-limited and being retired). Then
+`run.sh drive` any time; `run.sh doctor` shows the route and the last upload. Change what goes in
+`archive/_sync/config.json` → `"drive"` (e.g. `"videos": true`, `"photo_max_px": 0`, `"folder": "Some/Folder"`,
+`"enabled": false`).
 
 ## Keeping it current without the phone
 

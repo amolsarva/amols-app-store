@@ -101,7 +101,7 @@
     "entry": "run.sh",
     "icon": "🌙",
     "short": "Nightly archive of every conversation, for people and AIs",
-    "long": "Every night: all conversations to Markdown + a searchable SQLite db, attachments sorted by type (photos/videos/PDFs/audio) and shrunk. Self-healing schedule, dashboard, doctor, per-person pipelines.",
+    "long": "Every night: all conversations to Markdown + a searchable SQLite db, attachments sorted by type (photos/videos/PDFs/audio) and shrunk. Self-healing schedule, dashboard, doctor, per-person pipelines. Browse it all as chats with view.sh (run.sh view).",
     "status": "public"
   },
   "mac-migrator": {

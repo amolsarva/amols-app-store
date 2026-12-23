@@ -64,7 +64,7 @@ Keep every conversation, readable by you and your AIs, without Messages hoarding
 
 | Tool | What it does |
 |------|--------------|
-| 🌙 **[iMessage Sync](./imessage-sync/)** | Every night, your whole iMessage history becomes a folder people and AIs can read: Markdown per person and per day, a searchable database, and photos, videos and PDFs sorted and shrunk. |
+| 🌙 **[iMessage Sync](./imessage-sync/)** | Every night, your whole iMessage history becomes a folder people and AIs can read, and a private page on your Mac where you can browse and search it as chats (WhatsApp too). Markdown per person and per day, a searchable database, and photos, videos and PDFs sorted and shrunk. |
 | 💬 **[iMessage Cleanup](https://github.com/amolsarva/imessage-cleanup)** | Interactive exporter and iCloud storage cleaner: exports per-person archives (database, transcript, media) and frees space by removing local attachment copies. |
 | 💬 **[WhatsApp Sync](./whatsapp-sync/)** 🆕 | Your WhatsApp history as a folder people and AIs can read: Markdown per person and per day, every attachment, a searchable database. From the Mac app, an iPhone backup, a linked device or chat exports. |
 

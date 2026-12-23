@@ -10,7 +10,7 @@
 #   run.sh import FILE…    Plan D: "Export chat" .zip/.txt files, or a folder of them [--me "My Name"]
 #   run.sh search WORDS    full-text search
 #   run.sh drive          refresh the compact Google Drive copy and upload it (also runs after each job)
-#   run.sh drive-setup    one time per Mac: rclone + Google Drive sign-in, then the first upload
+#   run.sh drive-setup    one time per Mac: opens Google Drive for desktop to sign in (or: drive-setup rclone)
 #   run.sh status | doctor | open | render | take-over
 #   run.sh setup           install everything optional (idevicebackup2, decrypter, web runtime, scheduled job)
 #   run.sh install | uninstall | grant     the every-3-hours Plan A job and its Full Disk Access helper
@@ -100,13 +100,30 @@ case "${1:-now}" in
   web-import)   shift; exec "$PY" "$SYNC" web "$@" ;;
   web-logout)   web_runtime; cd "$WEB" && exec node history.mjs --logout ;;
   import)       shift; exec "$PY" "$SYNC" import "$@" ;;
+  view)         # the reading page is shared with iMessage Sync; the archives stay separate
+                exec /bin/bash "$REPO/../imessage-sync/run.sh" view whatsapp ;;
   search)       shift; exec "$PY" "$SYNC" search "$@" ;;
   render)       exec "$PY" "$SYNC" render ;;
   drive)        shift || true; exec "$PY" "$SYNC" drive "$@" ;;
-  drive-setup)  # one time per Mac: rclone + a Google Drive remote named "gdrive" (browser sign-in)
+  drive-setup)  # one time per Mac. Preferred: Google Drive for desktop (no tokens). Fallback: drive-setup rclone
+                if [[ "${2:-}" != rclone ]]; then
+                  if ls -d "$HOME"/Library/CloudStorage/GoogleDrive-*/ >/dev/null 2>&1; then
+                    echo "Google Drive for desktop is signed in; uploading."; exec "$PY" "$SYNC" drive
+                  fi
+                  if [[ -d "/Applications/Google Drive.app" ]]; then
+                    open -a "Google Drive"
+                    echo "==> Google Drive opened. Sign in with the Google account that should hold the archive."
+                    echo "    When My Drive shows up in Finder, run this again (or just wait: the next scheduled run uploads)."
+                  else
+                    echo "==> Install Google Drive for desktop: brew install --cask google-drive, sign in, then run this again."
+                    echo "    Or use rclone instead: run.sh drive-setup rclone"
+                  fi
+                  exit 0
+                fi
                 RC="$(command -v rclone || echo /opt/homebrew/bin/rclone)"
                 if [[ ! -x "$RC" ]]; then brew install rclone || { echo "brew install rclone failed"; exit 1; }; RC="$(command -v rclone)"; fi
-                if "$RC" listremotes | grep -qx 'gdrive:'; then echo "rclone remote gdrive: already set up"
+                if "$RC" listremotes | grep -qx 'gdrive:'; then
+                  echo "==> Reconnecting gdrive: (browser sign-in)"; "$RC" config reconnect gdrive: || { echo "rclone sign-in failed"; exit 1; }
                 else echo "==> A browser opens: sign in to the Google account that should hold the archive, then Allow."
                      "$RC" config create gdrive drive scope=drive || { echo "rclone setup failed"; exit 1; }; fi
                 exec "$PY" "$SYNC" drive ;;
