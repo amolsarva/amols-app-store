@@ -58,6 +58,15 @@ The one-time fix, from Terminal:
 sudo chown -R "$(whoami)":staff ~/Applications/Backstage.app
 ```
 
+## Topics in the sidebar (added 2026-12-23, v1.8)
+
+Your scripts are grouped by topic: Messages, Outreach campaigns, Contacts & data, Photos, audio & video, Storage &
+cleanup, Mac health, Home & gadgets, Experiments, Code & publishing. Click a heading to open or close it; Backstage
+remembers. Topics holding a favorite start open. Searching looks inside all of them.
+
+The topic comes from the tool's `section` in its `tool.json`, so a new tool files itself. To move one, use
+**Customize ▸ Topic** (stored as `topic` in `scripts.json`).
+
 ## Tool pages
 
-Each tool in **My scripts** gets a page with its own colour and icon, big buttons (**Run now/Open**, **View results**, **Set up this Mac**, **Fix problems**; buttons a tool doesn't use are hidden), a live console while it runs, the background job that runs it automatically, its notes as a short list, and recent runs. Paths, custom arguments and source code sit under **Under the hood**. Everything editable (name, description, notes, what each button runs) is in **Customize**.
+Each of your scripts gets a page with its own colour and icon, big buttons (**Run now/Open**, **View results**, **Set up this Mac**, **Fix problems**; buttons a tool doesn't use are hidden), a live console while it runs, the background job that runs it automatically, its notes as a short list, and recent runs. Paths, custom arguments and source code sit under **Under the hood**. Everything editable (name, description, notes, what each button runs) is in **Customize**.

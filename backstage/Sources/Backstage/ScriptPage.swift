@@ -551,6 +551,12 @@ struct ScriptCustomizeSheet: View {
     let onRemove: () -> Void
     @State private var confirmRemove = false
 
+    private var topicChoices: [String] {
+        let known = Topic.order + [Topic.other]
+        guard let t = entry.topic, !t.isEmpty, !known.contains(t) else { return known }
+        return [t] + known
+    }
+
     func mode(_ title: String, _ detail: String, _ value: Binding<String?>, hint: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Toggle(isOn: Binding(get: { value.wrappedValue != nil }, set: { value.wrappedValue = $0 ? "" : nil })) {
@@ -581,6 +587,11 @@ struct ScriptCustomizeSheet: View {
             Form {
                 Section("About") {
                     TextField("Name", text: $entry.name)
+                    Picker("Topic", selection: Binding(get: { entry.topic ?? "" },
+                                                       set: { entry.topic = $0.isEmpty ? nil : $0 })) {
+                        Text("Automatic").tag("")
+                        ForEach(topicChoices, id: \.self) { Text($0).tag($0) }
+                    }
                     TextField("What it does", text: $entry.whatItDoes, axis: .vertical).lineLimit(2...4)
                     TextField("How to use it", text: $entry.notes, axis: .vertical).lineLimit(3...8)
                 }

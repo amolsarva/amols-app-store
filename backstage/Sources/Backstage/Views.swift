@@ -28,6 +28,9 @@ enum Selection: Hashable {
 
 struct DashboardView: View {
     @EnvironmentObject var store: JobStore
+    @EnvironmentObject var catalog: AppCatalog
+    /// Topics the user opened or closed. Untouched ones are open when they hold a favorite.
+    @State private var topicOpen = UserDefaults.standard.dictionary(forKey: "sidebarTopics") as? [String: Bool] ?? [:]
     @State private var selection: Selection? = UserDefaults.standard.bool(forKey: "setupSeen") ? .store : .setup
     @State private var search = ""
 
@@ -46,6 +49,44 @@ struct DashboardView: View {
         }
     }
 
+    func isOpen(_ g: TopicGroup) -> Bool {
+        !search.isEmpty || (topicOpen[g.name] ?? g.hasFavorite)
+    }
+
+    func setOpen(_ topic: String, _ open: Bool) {
+        topicOpen[topic] = open
+        UserDefaults.standard.set(topicOpen, forKey: "sidebarTopics")
+    }
+
+    /// Open the topic that holds this script, so a page opened from elsewhere is also visible in the sidebar.
+    func reveal(_ path: String) {
+        if let g = Topic.groups(store.trackedScripts, catalog: catalog.apps)
+            .first(where: { g in g.items.contains { $0.path == path } }) {
+            setOpen(g.name, true)
+        }
+    }
+
+    @ViewBuilder var scriptSections: some View {
+        if filteredScripts.isEmpty {
+            Section("My scripts") {
+                Text(search.isEmpty ? "None yet — use “Find scripts on this Mac”." : "No scripts match.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        ForEach(Topic.groups(filteredScripts, catalog: catalog.apps)) { g in
+            Section {
+                if isOpen(g) {
+                    ForEach(g.items) { s in
+                        ScriptRow(item: s).tag(Selection.script(s.path))
+                    }
+                }
+            } header: {
+                TopicHeader(group: g, open: isOpen(g)) { setOpen(g.name, !isOpen(g)) }
+            }
+            .collapsible(false)  // our own arrow does this; macOS would add a second one on hover
+        }
+    }
+
     var body: some View {
         NavigationSplitView {
             List(selection: $selection) {
@@ -56,15 +97,7 @@ struct DashboardView: View {
                 Label("Find scripts on this Mac", systemImage: "magnifyingglass").tag(Selection.discover)
                 Label("Recipes", systemImage: "list.bullet.clipboard").tag(Selection.recipes)
 
-                Section("My scripts") {
-                    if filteredScripts.isEmpty {
-                        Text("None yet — use “Find scripts on this Mac”.")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                    ForEach(filteredScripts) { s in
-                        ScriptRow(item: s).tag(Selection.script(s.path))
-                    }
-                }
+                scriptSections
 
                 ForEach(JobSource.allCases, id: \.self) { source in
                     let items = filteredJobs.filter { $0.source == source }
@@ -121,6 +154,7 @@ struct DashboardView: View {
         .frame(minWidth: 1100, minHeight: 640)
         .task { store.rebuildScripts() }  // the first load at launch can miss slow iCloud reads
         .onReceive(store.$pendingSelection.compactMap { $0 }) { sel in
+            if case .script(let path) = sel { reveal(path) }
             selection = sel
             store.pendingSelection = nil
         }

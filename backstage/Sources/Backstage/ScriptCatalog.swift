@@ -49,6 +49,8 @@ struct ScriptEntry: Codable, Hashable {
     var launchApp: String? = nil
     /// Status page (file path or http URL) opened in Safari by the Monitor button.
     var monitor: String? = nil
+    /// Sidebar topic. nil = automatic: the tool's section in the App Store catalog (see Topics.swift).
+    var topic: String? = nil
 
     var hasModes: Bool { launchArgs != nil || installArgs != nil || repairArgs != nil || launchApp != nil || monitor != nil }
 }
