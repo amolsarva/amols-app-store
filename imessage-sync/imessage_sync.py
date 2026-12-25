@@ -1215,8 +1215,29 @@ def _describe_stage(name: str, s: dict) -> tuple[str, str]:
     return name, json.dumps(s, ensure_ascii=False)[:300]
 
 
+def whatsapp_status_html() -> str:
+    """WhatsApp Sync's own numbers, for the shared results page. Empty when that archive isn't there."""
+    folder = ARCHIVE.parent.parent / "whatsapp-backups/archive/_sync"
+    st = load_json(folder / "status.json", {})
+    if not isinstance(st, dict) or not st.get("messages"):
+        return ""
+    e = html.escape
+    last = (st.get("runs") or [{}])[0]          # newest first, unlike ours
+    when = lambda v: e(str(v or "—")[:16].replace("T", " "))
+    media = st.get("media") or {}
+    return f"""<h2>WhatsApp</h2>
+<div class="grid">
+ <div class="card"><span class="mut">Messages saved</span><b>{e(str(st['messages']))}</b><small class="mut">as of {when(st.get('generated'))}</small></div>
+ <div class="card"><span class="mut">Last sync</span><b class="{'ok' if last.get('ok') else 'failed'}">{'Worked' if last.get('ok') else 'Didn’t finish'}</b><small class="mut">{when(last.get('finished'))} on {e(str(last.get('host', '')))}, {e(str(last.get('new_messages', 0)))} new</small></div>
+ <div class="card"><span class="mut">Photos &amp; files saved</span><b>{e(str(media.get('done', 0)))}</b><small class="mut">{e(str(sum(v for k, v in media.items() if k != 'done')))} not available</small></div>
+</div>
+<p><a href="{e(VIEWER_URL)}?app=whatsapp" target="_blank" rel="noopener">Browse WhatsApp only</a> · <a href="../../../whatsapp-backups/archive/">Open the WhatsApp folder</a></p>
+<h2>iMessage</h2>"""
+
+
 def render_status_html(st: dict) -> str:
     e = html.escape
+    whatsapp = whatsapp_status_html()
     last = (st.get("runs") or [{}])[-1]
     ok = last.get("result") == "ok"
     state_word = {"ok": "All good", "warning": "Finished, with notes", "failed": "Didn't finish",
@@ -1244,7 +1265,7 @@ def render_status_html(st: dict) -> str:
     q = st.get("queue", {})
     media = st.get("media", {})
     return f"""<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="refresh" content="60">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>iMessage Sync status</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>{'Messages archive' if whatsapp else 'iMessage Sync status'}</title>
 <style>
 :root{{--bg:#fff;--fg:#1a1a1a;--mut:#666;--card:#f5f5f4;--line:#e2e2e0}}
 @media (prefers-color-scheme:dark){{:root{{--bg:#1b1b1d;--fg:#eee;--mut:#9a9a9a;--card:#26262a;--line:#38383c}}}}
@@ -1258,8 +1279,9 @@ h1{{font-size:22px;margin:0 0 4px}} .pill{{display:inline-block;padding:3px 10px
 #browse{{display:inline-block;padding:8px 16px;margin:6px 8px 6px 0;border-radius:9px;background:#0a6be0;color:#fff;font-weight:600;text-decoration:none}}
 code{{font-size:12px;word-break:break-all}} .wrap{{overflow-x:auto}}
 </style></head><body>
-<h1>iMessage Sync</h1>
-<p><a id="browse" href="{e(VIEWER_URL)}" target="_blank" rel="noopener">Browse messages</a> <small class="mut">If it doesn’t open, press Launch on iMessage sync in Backstage once.</small></p>
+<h1>{'Messages archive' if whatsapp else 'iMessage Sync'}</h1>
+<p><a id="browse" href="{e(VIEWER_URL)}" target="_blank" rel="noopener">{'Browse iMessage and WhatsApp' if whatsapp else 'Browse messages'}</a> <small class="mut">If it doesn’t open, press Launch on iMessage sync in Backstage once.</small> <a href="{e(VIEWER_URL)}#macs" target="_blank" rel="noopener">See how in sync your Macs are</a> · <a href="../">Open the archive folder</a></p>
+{whatsapp}
 <p class="mut">A searchable copy of all your iMessage and SMS conversations, saved on this Mac. It only <b>reads</b> your Messages app. It never changes or deletes anything there, and messages you delete later stay in the copy.</p>
 <div><span class="pill">{e(state_word)}</span> <span class="mut">last run {e(str(last.get('started', '—'))[:16].replace('T', ' '))} on {e(last.get('machine', ''))} · primary Mac: {e(str(st.get('primary', 'not set')))}</span></div>
 {err_html}

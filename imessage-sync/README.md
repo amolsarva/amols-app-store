@@ -81,7 +81,16 @@ One fixed page (`viewer.html`) and a small read-only server (`imessage_viewer.py
 that reads the archive database and media folder directly. No pages are generated. The first `view` or
 `open` installs it as a LaunchAgent (`com.amol.imessage-viewer`) at `http://127.0.0.1:47823/`; change the
 port with `IMESSAGE_VIEWER_PORT`. It shows what the last sync saved, and works on a second Mac that only
-has the shared archive.
+has the shared archive. If iCloud hasn't delivered the newest archive to that Mac yet, the page opens at once
+with the copy it already has, says so, and switches over when the download finishes. While it waits it shows progress, and **Open folder** shows the
+archive in Finder.
+
+**Your Macs** (the page's start screen) is a small map of every Mac: how many messages its Messages and WhatsApp
+apps hold, how complete its copy of the archive is, which Mac adds to the archive, and any messages an app has
+that the archive lacks. Each Mac counts its own and leaves the numbers in `_sync/machines/<Mac>.json`, so a Mac
+appears in full once its viewer has run there.
+
+The results page (`status.html`) shows WhatsApp Sync's numbers too, as of the last time the page was written.
 
 It answers this Mac only: other devices can't connect and other websites are refused. There is no password,
 so programs and other user accounts on the same Mac could read it while it runs.

@@ -52,6 +52,10 @@ via_job() {  # $1 = JSON request for the job
 VIEW_URL="http://127.0.0.1:${IMESSAGE_VIEWER_PORT:-47823}/"
 viewer_build() { curl -fsS -m 3 "${VIEW_URL}api/health" 2>/dev/null | sed -n 's/.*"build": *"\([0-9a-f]*\)".*/\1/p'; }
 
+count_this_mac() {  # refresh this Mac's numbers for the "Your Macs" map; never holds up the page
+  ( "$PY" "$DIR/imessage_viewer.py" --count >/dev/null 2>&1 & )
+}
+
 ensure_viewer() {  # start the message viewer, or refresh it if this folder has newer code
   local want
   want="$(cat "$DIR/imessage_viewer.py" "$DIR/viewer.html" 2>/dev/null | shasum | cut -c1-12)"
@@ -123,11 +127,11 @@ case "${1:-now}" in
   status)       exec "$PY" "$SYNC" status ;;
   retry-media)  exec "$PY" "$SYNC" retry-media ;;
   take-over)    exec "$PY" "$SYNC" take-over ;;
-  view)         ensure_viewer || exit 1
+  view)         count_this_mac; ensure_viewer || exit 1
                 [[ -n "${2:-}" ]] && VIEW_URL="${VIEW_URL}?app=$2"    # view whatsapp | view imessage
                 open "$VIEW_URL"
                 echo "Opened your messages: $VIEW_URL" ;;
-  open)         ensure_viewer || true
+  open)         count_this_mac; ensure_viewer || true
                 # a status page written before the viewer existed has no "Browse messages" button yet
                 grep -q 'id="browse"' "$ARCHIVE/_sync/status.html" 2>/dev/null || "$PY" "$SYNC" render-status || true
                 open "$ARCHIVE/_sync/status.html" ;;

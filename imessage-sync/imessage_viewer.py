@@ -3,7 +3,8 @@
 
 A small read-only web server for this Mac only (127.0.0.1). It serves one fixed page
 (viewer.html) and answers its questions straight from the archive database and media folder.
-Nothing is generated per message and nothing is ever written to the archive.
+Nothing is generated per message. The archive itself is never written to; the one file this adds is
+_sync/machines/<this Mac>.json, a few message counts, so each Mac's page can show how in step they all are.
 
 The two archives stay separate on disk. WhatsApp's tables are presented in iMessage's shape by
 temporary, in-memory views (WHATSAPP_VIEWS), so one set of queries and one page serve both.
@@ -11,7 +12,8 @@ temporary, in-memory views (WHATSAPP_VIEWS), so one set of queries and one page 
 Database, for each app: whichever is newer of
   - the live one   ~/Library/Application Support/<app>-sync/archive.db (the Mac that archives)
   - the shared one <archive>/messages.db (other Macs), read through a local cached copy, because
-    iCloud can lock or evict the original.
+    iCloud can lock or evict the original. The copy is made in the background: until it is ready the page
+    shows the newest one already on this Mac, so a slow iCloud never leaves the page blank.
 Standard library only, Python 3.9+.
 """
 from __future__ import annotations
@@ -24,7 +26,9 @@ import mimetypes
 import os
 import re
 import shutil
+import socket
 import sqlite3
+import subprocess
 import sys
 import threading
 import time
@@ -47,6 +51,7 @@ def find_archive(tool: str) -> Path:
 
 PORT = int(os.environ.get("IMESSAGE_VIEWER_PORT", "47823"))
 UNFILED = "~unfiled"
+OPEN = os.environ.get("IMESSAGE_VIEWER_OPEN", "/usr/bin/open")   # tests swap this
 # Shown in the browser; every other type is offered as a download.
 INLINE = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".mp4", ".m4v", ".mov", ".m4a", ".mp3", ".pdf"}
 PLACEHOLDERS = str.maketrans("", "", "\ufffc\ufffd")
@@ -80,6 +85,11 @@ def mtime(*paths) -> float:
     return out
 
 
+def evicted(path) -> bool:
+    """True when iCloud has the file but this Mac holds only its name (SF_DATALESS). Reading it would hang."""
+    return bool(getattr(os.stat(path), "st_flags", 0) & 0x40000000)
+
+
 # Same table and column names as iMessage's schema; temp views shadow the real tables for this connection only.
 # Left out: WhatsApp's internal events (joins, key changes, unknown types) that carry only ids.
 WHATSAPP_VIEWS = """
@@ -102,6 +112,10 @@ class NoArchive(Exception):
     pass
 
 
+class Downloading(Exception):
+    pass
+
+
 class Archive:
     def __init__(self, app, tool, epoch, scale, views=""):
         env = tool.upper() + "_SYNC_"
@@ -111,31 +125,73 @@ class Archive:
         self.root = Path(os.environ.get(env + "ARCHIVE") or find_archive(tool))
         self.master, self.shared, self.cache = self.state / "archive.db", self.root / "messages.db", self.state / "viewer-cache.db"
         self.lock = threading.Lock()
+        self.fetching = None      # the thread bringing in a newer shared copy
+        self.retry_at = 0.0
+        self.stage = ("downloading", 0.0)   # what that thread is doing, and since when
         self.list_key = None
         self.list_val = None
 
+    def behind(self) -> bool:
+        """Is the shared archive newer than anything on this Mac?"""
+        return mtime(self.shared) - 60 > max(mtime(self.master, f"{self.master}-wal"), mtime(self.cache))
+
+    def _fetch(self, shared: float):
+        tmp = self.cache.with_suffix(".tmp")
+        try:
+            self.state.mkdir(parents=True, exist_ok=True)
+            if evicted(self.shared):
+                self.stage = ("downloading", time.monotonic())
+                subprocess.run(["brctl", "download", str(self.shared)], capture_output=True, timeout=60)
+                give_up = time.monotonic() + 900
+                while evicted(self.shared):
+                    if time.monotonic() > give_up:
+                        raise TimeoutError("iCloud has not delivered the archive")
+                    time.sleep(2)
+                shared = mtime(self.shared)
+            self.stage = ("copying", time.monotonic())
+            retry_locked(lambda: shutil.copyfile(self.shared, tmp))
+            os.utime(tmp, (shared, shared))
+            os.replace(tmp, self.cache)
+        except (OSError, subprocess.SubprocessError) as e:
+            self.retry_at = time.monotonic() + 60
+            print(f"{self.app}: could not copy the shared archive yet: {e}", file=sys.stderr, flush=True)
+            tmp.unlink(missing_ok=True)
+
+    def progress(self):
+        """What the page is waiting for, or None if this app has no archive. Never blocks."""
+        if not mtime(self.shared, self.master):
+            return None
+        out = {"app": self.app, "stage": "ready" if self.list_val else "reading"}
+        if self.fetching and self.fetching.is_alive():
+            stage, since = self.stage
+            out.update(stage=stage, seconds=int(time.monotonic() - since) if since else 0)
+            try:
+                out["size"] = os.stat(self.shared).st_size
+                if stage == "copying":
+                    out["done"] = os.stat(self.cache.with_suffix(".tmp")).st_size
+            except OSError:
+                pass
+        return out
+
     def database(self) -> Path:
-        master = mtime(self.master, f"{self.master}-wal")
-        shared = mtime(self.shared)
+        """The newest database that can be read right now. Never waits on iCloud if there is any local copy."""
+        master, shared = mtime(self.master, f"{self.master}-wal"), mtime(self.shared)
         if master and master >= shared - 60:
             return self.master
-        if shared:
+        if shared and mtime(self.cache) != shared:
             with self.lock:
-                if mtime(self.cache) != shared:
-                    tmp = self.cache.with_suffix(".tmp")
-                    try:
-                        self.state.mkdir(parents=True, exist_ok=True)
-                        retry_locked(lambda: shutil.copyfile(self.shared, tmp))
-                        os.utime(tmp, (shared, shared))
-                        os.replace(tmp, self.cache)
-                    except OSError:
-                        tmp.unlink(missing_ok=True)
-                        if not self.cache.exists() and not master:
-                            raise
-            if self.cache.exists() and mtime(self.cache) >= master:
-                return self.cache
+                if not (self.fetching and self.fetching.is_alive()) and time.monotonic() >= self.retry_at:
+                    self.fetching = threading.Thread(target=self._fetch, args=(shared,), daemon=True)
+                    self.fetching.start()
+                job = self.fetching
+            if job:  # an ordinary copy takes a moment; anything longer carries on in the background
+                job.join(1 if master or self.cache.exists() else 10)
+        if mtime(self.cache) > master:
+            return self.cache
         if master:
             return self.master
+        if shared:
+            raise Downloading(f"Your {self.app} archive is still downloading from iCloud.")
         raise NoArchive(f"No {self.app} archive found yet. Run its sync first.")
 
     def connect(self):
@@ -308,6 +364,156 @@ APPS = {a.app: a for a in (Archive("imessage", "imessage", APPLE_EPOCH, 1e9),
                            Archive("whatsapp", "whatsapp", 0, 1000, WHATSAPP_VIEWS))}
 
 
+# ── your Macs ──
+CHAT_DB = Path(os.environ.get("IMESSAGE_SYNC_CHAT_DB", HOME / "Library/Messages/chat.db"))
+
+
+def _ro(path):
+    return sqlite3.connect(f"file:{urllib.parse.quote(str(path))}?mode=ro", uri=True, timeout=10)
+
+
+def _read_json(path) -> dict:
+    try:
+        if evicted(path):  # ask for it, show it next time
+            subprocess.Popen(["brctl", "download", str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return {}
+        v = json.loads(Path(path).read_text(encoding="utf-8"))
+        return v if isinstance(v, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _name(host) -> str:
+    return str(host or "").split(":")[0].split(".")[0]
+
+
+class Machines:
+    """How many messages each Mac holds. A Mac can only count its own, so each one leaves a small report in the
+    shared folder. A Mac that hasn't reported yet is filled in from the syncs' own status files."""
+    EVERY = 600
+
+    def __init__(self):
+        self.lock, self.job, self.at, self.mine = threading.Lock(), None, 0.0, None
+
+    @staticmethod
+    def count_here() -> dict:
+        out = {"host": _name(socket.gethostname()), "at": time.strftime("%Y-%m-%dT%H:%M:%S"), "apps": {}}
+        for app, a in APPS.items():
+            r = out["apps"][app] = {}
+            try:
+                db = a.database()
+                con = _ro(db)
+                try:
+                    if app == "imessage":
+                        r["copy"], r["newest"], edge = con.execute(
+                            "SELECT COUNT(*), MAX(sent_at), MAX(sent_ns) FROM messages WHERE reaction IS NULL").fetchone()
+                        have = {g for g, in con.execute("SELECT guid FROM messages")}
+                    else:
+                        r["copy"], r["newest"] = con.execute("SELECT COUNT(*), MAX(sent_at) FROM messages").fetchone()
+                        # WhatsApp's own database is behind a macOS prompt that would hang this server, so use
+                        # what WhatsApp Sync (which has that permission) counted on this Mac last time.
+                        for host, note in con.execute("SELECT host, note FROM runs WHERE source='mac' AND ok ORDER BY id DESC"):
+                            if _name(host).lower() == out["host"].lower():
+                                r["app"] = json.loads(note or "{}").get("seen")
+                                break
+                finally:
+                    con.close()
+            except (OSError, ValueError, sqlite3.Error, NoArchive, Downloading):
+                have = None
+            if app != "imessage":
+                continue
+            try:
+                if not CHAT_DB.exists():
+                    continue
+                con = _ro(CHAT_DB)
+                try:
+                    rows = con.execute("SELECT guid, date FROM message WHERE associated_message_type=0 AND item_type=0 AND date>0").fetchall()
+                finally:
+                    con.close()
+                r["app"] = len(rows)
+                if have is not None:
+                    away = [d for g, d in rows if g not in have]
+                    old = sorted(d for d in away if d <= (edge or 0))     # should be in the archive by now, and isn't
+                    r["waiting"] = len(away) - len(old)                   # arrived since the last nightly run
+                    r["missing"] = len(old)
+                    if old:                                               # where most of the gap sits, ignoring stragglers
+                        cut = len(old) // 100
+                        r["gap"] = [time.strftime("%Y-%m-%d", time.localtime(old[i] / 1e9 + APPLE_EPOCH)) for i in (cut, -1 - cut)]
+            except (OSError, sqlite3.Error):
+                r["blocked"] = True
+        return out
+
+    def _run(self):
+        try:
+            mine = self.count_here()
+            folder = APPS["imessage"].root / "_sync"
+            im = mine["apps"]["imessage"]
+            if im.get("blocked"):   # this server may lack Full Disk Access; keep what `--count` last saw, dated
+                was = _read_json(folder / "machines" / f"{mine['host']}.json")
+                seen = was.get("apps", {}).get("imessage", {})
+                if seen.get("app") is not None:
+                    im.pop("blocked")
+                    im.update({k: seen[k] for k in ("app", "waiting", "missing", "gap") if k in seen})
+                    im["counted"] = seen.get("counted") or was.get("at")
+            self.mine = mine
+            if not folder.is_dir():
+                return
+            (folder / "machines").mkdir(exist_ok=True)
+            f = folder / "machines" / f"{mine['host']}.json"
+            old = _read_json(f) if f.exists() else {}
+            if old.get("apps") != mine["apps"] or old.get("at", "")[:10] != mine["at"][:10]:
+                tmp = f.with_name("." + f.name + ".tmp")
+                tmp.write_text(json.dumps(mine, indent=1), encoding="utf-8")
+                os.replace(tmp, f)
+        except OSError as e:
+            print(f"could not write this Mac's counts: {e}", file=sys.stderr, flush=True)
+
+    def report(self) -> dict:
+        with self.lock:
+            if not (self.job and self.job.is_alive()) and (not self.mine or time.monotonic() - self.at > self.EVERY):
+                self.at = time.monotonic()
+                self.job = threading.Thread(target=self._run, daemon=True)
+                self.job.start()
+            job = self.job
+        if not self.mine and job:
+            job.join(3)
+        im, wa = APPS["imessage"].root / "_sync", APPS["whatsapp"].root / "_sync"
+        ist, wst = _read_json(im / "status.json"), _read_json(wa / "status.json")
+        macs = {}
+        try:
+            for f in sorted((im / "machines").glob("*.json")):
+                r = _read_json(f)
+                if r.get("host") and isinstance(r.get("apps"), dict):
+                    macs[r["host"].lower()] = r
+        except OSError:
+            pass
+        here = _name(socket.gethostname())
+        if self.mine:
+            macs[here.lower()] = self.mine
+        roles = {"imessage": _name(ist.get("primary")), "whatsapp": _name(wst.get("primary"))}
+        last = (ist.get("runs") or [{}])[-1]
+        for host in filter(None, roles.values()):
+            if host.lower() not in macs:       # hasn't reported: only what its last sync wrote down
+                macs[host.lower()] = {"host": host, "apps": {}, "partial": True}
+        k = roles["imessage"].lower()
+        if macs.get(k, {}).get("partial"):
+            snap = (last.get("stages") or {}).get("snapshot") or {}
+            macs[k]["at"] = str(ist.get("last_success") or "")
+            macs[k]["apps"]["imessage"] = {"app": snap.get("messages_in_messages_app"),
+                                           "copy": (ist.get("totals") or {}).get("messages")}
+        out = []
+        for key, m in macs.items():
+            out.append(dict(m, here=key == here.lower(), archives=[a for a, h in roles.items() if h.lower() == key]))
+        out.sort(key=lambda m: (not m["here"], m["host"].lower()))
+        total = {a: max([m["apps"].get(a, {}).get("copy") or 0 for m in out] +
+                        [((ist.get("totals") or {}).get("messages") if a == "imessage" else wst.get("messages")) or 0]) for a in APPS}
+        shared = {"imessage": (ist.get("totals") or {}).get("messages"), "whatsapp": wst.get("messages")}   # as last published
+        return {"macs": out, "total": total, "shared": shared, "counting": not self.mine}
+
+
+MACHINES = Machines()
+
+
 def everything(ask, apps) -> tuple:
     """Ask each archive; one being absent or busy must not hide the other."""
     out, problems = {}, {}
@@ -316,6 +522,8 @@ def everything(ask, apps) -> tuple:
             out[app] = ask(APPS[app])
         except NoArchive:
             pass
+        except Downloading:
+            problems[app] = "downloading"
         except (OSError, sqlite3.Error) as e:
             problems[app] = "blocked" if isinstance(e, PermissionError) or "unable to open" in str(e) else "busy"
     return out, problems
@@ -326,7 +534,8 @@ def all_conversations() -> dict:
     if not got and not problems:
         raise NoArchive("No message archive found yet. Run a sync first.")
     return {"conversations": sorted((c for v in got.values() for c in v["conversations"]), key=lambda c: -c["ts"]),
-            "newest": {k: v["newest"] for k, v in got.items()}, "problems": problems}
+            "newest": {k: v["newest"] for k, v in got.items()}, "problems": problems,
+            "updating": [k for k in APPS if problems.get(k) == "downloading" or k in got and APPS[k].behind()]}
 
 
 def search_all(q: str, app=None, folder=None, limit=100) -> dict:
@@ -364,6 +573,24 @@ class Handler(BaseHTTPRequestHandler):
     def do_HEAD(self):
         self.do_GET()
 
+    def do_POST(self):
+        """The one action: show an app's archive folder in Finder. The folder is ours, never the caller's,
+        and only this page may ask (a plain link from another site can't send this)."""
+        port = self.server.server_address[1]
+        url = urllib.parse.urlsplit(self.path)
+        app = urllib.parse.parse_qs(url.query).get("app", [""])[0]
+        self.close_connection = True
+        if self.headers.get("Host", "") not in (f"127.0.0.1:{port}", f"localhost:{port}") or \
+                self.headers.get("Sec-Fetch-Site") != "same-origin":
+            return self._json({"error": "Forbidden"}, 403)
+        if url.path != "/api/reveal" or app not in APPS:
+            return self._json({"error": "Not found"}, 404)
+        try:
+            ok = subprocess.run([OPEN, str(APPS[app].root)], capture_output=True, timeout=20).returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            ok = False
+        self._json({"ok": ok} if ok else {"error": "Finder could not open the folder."}, 200 if ok else 503)
+
     def do_GET(self):
         try:
             self._route()
@@ -372,6 +599,8 @@ class Handler(BaseHTTPRequestHandler):
         except PermissionError:
             self._json({"error": "macOS is blocking access to the archive folder.",
                         "fix": "In Backstage, open iMessage sync and press Fix problems, then reload this page."}, 503)
+        except Downloading as e:
+            self._json({"error": str(e), "fix": "Try again in a minute."}, 503)
         except NoArchive as e:
             self._json({"error": str(e), "fix": "In Backstage, open the sync and press Set up this Mac."}, 404)
         except FileNotFoundError:
@@ -398,6 +627,10 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError(app)
         if url.path == "/api/health":
             return self._json({"app": "imessage-viewer", "build": self.server.build})
+        if url.path == "/api/progress":
+            return self._json({"apps": [p for p in (a.progress() for a in APPS.values()) if p]})
+        if url.path == "/api/machines":
+            return self._json(MACHINES.report())
         if url.path == "/api/conversations":
             return self._json(all_conversations())
         if url.path == "/api/messages":
@@ -459,6 +692,9 @@ class Server(ThreadingHTTPServer):
 
 
 def main() -> int:
+    if "--count" in sys.argv:   # from Terminal or Backstage, which may read Messages when the server may not
+        MACHINES._run()
+        return 0
     try:
         srv = Server(("127.0.0.1", PORT), Handler)
     except OSError as e:

@@ -56,11 +56,55 @@ def make_whatsapp(path: Path):
         c.execute("INSERT INTO messages(uid,chat_jid,ts,sent_at,from_me,sender_name,type,text,media_id) VALUES(?,?,?,?,0,'Ana',?,?,?)",
                   (f"id:{i}", chat, 2_000_000_000 + i, f"2033-05-18T03:33:2{i}", typ, text, media))
     c.execute("INSERT INTO media(id,message_uid,kind,orig_name,archive_path,status) VALUES('p','id:1','photos','w.jpg','media/photos/w.jpg','done')")
+    c.execute("INSERT INTO runs(host,source,ok,note) VALUES(?,'mac',1,?)", (socket.gethostname().split(".")[0], json.dumps({"seen": 77})))
     c.commit()
     c.close()
 
 
+def test_icloud_stall():
+    """A newer shared archive that iCloud hasn't delivered must not hold up, or hide, what is already here."""
+    import imessage_viewer as v
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        (t / "archive").mkdir()
+        a = v.Archive("imessage", "imessage", 0, 1e9)
+        a.state, a.root = t, t / "archive"
+        a.master, a.shared, a.cache = t / "archive.db", t / "archive/messages.db", t / "viewer-cache.db"
+        make_db(a.shared)
+        real, away = v.evicted, [True]
+        v.evicted = lambda p: away[0]
+        v.subprocess = type("NoBrctl", (), {"run": staticmethod(lambda *a, **k: None), "SubprocessError": subprocess.SubprocessError})
+        try:
+            make_db(a.master)
+            os.utime(a.master, (1e9, 1e9))
+            t0 = time.monotonic()
+            assert len(a.conversations()["conversations"]) == 3 and a.behind() and time.monotonic() - t0 < 4
+            assert a.database() == a.master and a.progress()["stage"] == "downloading"
+            away[0] = False                      # iCloud delivers: the new copy takes over by itself
+            a.fetching.join(10)
+            assert a.database() == a.cache and not a.behind()
+        finally:
+            v.evicted, v.subprocess = real, subprocess
+
+
+def test_results_page():
+    with tempfile.TemporaryDirectory() as t:
+        old, imessage_sync.ARCHIVE = imessage_sync.ARCHIVE, Path(t) / "imessage-backups/archive"
+        try:
+            assert "WhatsApp" not in imessage_sync.render_status_html({"runs": [{"result": "ok"}]})
+            wa = Path(t) / "whatsapp-backups/archive/_sync"
+            wa.mkdir(parents=True)
+            (wa / "status.json").write_text(json.dumps({"messages": 4321, "generated": "2026-05-01T10:00:00", "media": {"done": 5, "missing": 1},
+                                                        "runs": [{"ok": 1, "finished": "2026-05-01T10:00:00", "host": "<b>x", "new_messages": 7}]}))
+            page = imessage_sync.render_status_html({"runs": [{"result": "ok"}]})
+            assert "4321" in page and "?app=whatsapp" in page and "&lt;b&gt;x" in page and 'id="browse"' in page
+        finally:
+            imessage_sync.ARCHIVE = old
+
+
 def main():
+    test_icloud_stall()
+    test_results_page()
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)
         (t / "archive/media/photos").mkdir(parents=True)
@@ -73,12 +117,22 @@ def main():
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
         env = dict(os.environ, IMESSAGE_SYNC_STATE=str(t / "state"), IMESSAGE_SYNC_ARCHIVE=str(t / "archive"), IMESSAGE_VIEWER_PORT=str(port),
-                   WHATSAPP_SYNC_STATE=str(t / "wstate"), WHATSAPP_SYNC_ARCHIVE=str(t / "wa"))
+                   WHATSAPP_SYNC_STATE=str(t / "wstate"), WHATSAPP_SYNC_ARCHIVE=str(t / "wa"),
+                   IMESSAGE_VIEWER_OPEN="/usr/bin/true",
+                   IMESSAGE_SYNC_CHAT_DB=str(t / "chat.db"))
+        (t / "archive/_sync").mkdir()
+        (t / "archive/_sync/status.json").write_text(json.dumps({"primary": "Other-Mac:x", "last_success": "2026-06-01T02:00:00", "totals": {"messages": 302},
+            "runs": [{"stages": {"snapshot": {"messages_in_messages_app": 50}}}]}))
+        c = sqlite3.connect(t / "chat.db")
+        c.execute("CREATE TABLE message(guid TEXT, date INTEGER, associated_message_type INTEGER, item_type INTEGER)")
+        c.executemany("INSERT INTO message VALUES(?,?,0,0)", [("m1", 1000), ("lost", 1001), ("fresh", 99999)])
+        c.commit()
+        c.close()
         p = subprocess.Popen([sys.executable, str(ROOT / "imessage_viewer.py")], env=env, stdout=subprocess.DEVNULL)
 
-        def get(path, **headers):
+        def get(path, method="GET", **headers):
             try:
-                r = urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{port}{path}", headers=headers), timeout=5)
+                r = urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{port}{path}", headers=headers, method=method), timeout=5)
                 return r.status, r.read(), r.headers
             except urllib.error.HTTPError as e:
                 return e.code, e.read(), e.headers
@@ -118,6 +172,22 @@ def main():
             assert get("/files/imessage/media/photos/p.jpg", Range="bytes=2-4")[:2] == (206, b"234")
             assert get("/files/imessage/media/photos/p.jpg", Range="bytes=50-")[0] == 416
             assert get("/files/imessage/media/%2e%2e/messages.db")[0] == 404
+            assert [(x["app"], x["stage"]) for x in api("progress")["apps"]] == [("imessage", "ready"), ("whatsapp", "ready")]
+            r = api("machines")
+            me, other = r["macs"]
+            assert me["here"] and other["host"] == "Other-Mac" and other["partial"] and other["archives"] == ["imessage"], r
+            assert {k: me["apps"]["imessage"][k] for k in ("app", "missing", "waiting", "copy")} == {"app": 3, "missing": 1, "waiting": 1, "copy": 302}, r
+            assert me["apps"]["whatsapp"]["app"] == 77 and me["apps"]["whatsapp"]["copy"] == 3 and r["total"]["imessage"] == 302 and r["shared"] == {"imessage": 302, "whatsapp": None}
+            assert len(list((t / "archive/_sync/machines").glob("*.json"))) == 1
+            f = next((t / "archive/_sync/machines").glob("*.json"))
+            f.unlink()
+            subprocess.run([sys.executable, str(ROOT / "imessage_viewer.py"), "--count"], env=env, check=True, timeout=20)
+            assert json.loads(f.read_text())["apps"]["imessage"]["missing"] == 1
+            mine = {"Sec-Fetch-Site": "same-origin"}
+            assert get("/api/reveal?app=whatsapp", "POST", **mine)[0] == 200
+            assert get("/api/reveal?app=/etc", "POST", **mine)[0] == 404 and get("/api/reveal?app=whatsapp", **mine)[0] == 404
+            assert get("/api/reveal?app=whatsapp", "POST")[0] == 403   # another program or site
+            assert get("/api/reveal?app=whatsapp", "POST", **{"Sec-Fetch-Site": "cross-site"})[0] == 403
             assert get("/", Host="evil.example")[0] == 403
             assert get("/api/conversations", **{"Sec-Fetch-Site": "cross-site"})[0] == 403
         finally:
