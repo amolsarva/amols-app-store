@@ -1,6 +1,6 @@
 #!/bin/bash
 # iMessage Sync: nightly archive of every conversation (text + resized media) for people and AIs.
-# Backstage entry point. Arguments: now (default) | view | status | doctor | retry-media | open | take-over | install | uninstall
+# Backstage entry point. Arguments: now (default) | view | status | doctor | retry-media | open | take-over | contribute | install | uninstall
 #
 # "now" and "doctor" hand the work to the nightly job via launchd, so they run with the
 # job's Full Disk Access, and stream its output here.
@@ -126,6 +126,7 @@ case "${1:-now}" in
                 via_job '{"action": "doctor"}' ;;
   status)       exec "$PY" "$SYNC" status ;;
   retry-media)  exec "$PY" "$SYNC" retry-media ;;
+  contribute)   shift; exec "$PY" "$SYNC" contribute "$@" ;;   # not the primary: send it what only this Mac has
   take-over)    exec "$PY" "$SYNC" take-over ;;
   view)         count_this_mac; ensure_viewer || exit 1
                 [[ -n "${2:-}" ]] && VIEW_URL="${VIEW_URL}?app=$2"    # view whatsapp | view imessage
@@ -143,5 +144,5 @@ case "${1:-now}" in
   install)      bash "$DIR/install.sh" && ensure_viewer ;;
   uninstall)    bash "$DIR/install-viewer.sh" --uninstall; exec bash "$DIR/install.sh" --uninstall ;;
   here)         shift; exec "$PY" "$SYNC" run --force "$@" ;;       # run in this process (needs FDA here)
-  *)            echo "usage: run.sh [now [--media-budget MIN] | view | status | doctor | retry-media | open | take-over | grant | install | uninstall | here]"; exit 64 ;;
+  *)            echo "usage: run.sh [now [--media-budget MIN] | view | status | doctor | retry-media | open | take-over | contribute | grant | install | uninstall | here]"; exit 64 ;;
 esac

@@ -44,6 +44,7 @@ a while if you have years of photos. Nightly runs are time-boxed to 40 minutes o
 | `open` | Opens the dashboard |
 | `retry-media` | Re-queues attachments that gave up (after you've downloaded them in Messages) |
 | `take-over` | Makes this Mac the one that archives (only one Mac should) |
+| `contribute` | On a Mac that isn't the primary: sends the primary the messages (and photos) only this Mac still has. `--dry-run` just counts them |
 | `install` / `uninstall` | Adds or removes the nightly job |
 
 ## Where things go
@@ -71,6 +72,14 @@ Optional, per archive (not in this repo):
   before each sync; the archive's parent folder is always included.
 - `_sync/post_run.py`: a hook the job runs after every sync with `SYNC_RC`, `BRCTL_STATUS`,
   `IMESSAGE_SYNC_SCRIPT` and `IMESSAGE_SYNC_ARCHIVE` set. Its failures are logged and ignored.
+
+## When another Mac has messages the archive lacks
+
+Only the primary Mac writes the archive, so history that exists only in another Mac's Messages app is missed.
+**Your Macs** in the viewer shows such a gap. On that Mac, run `run.sh contribute`: it leaves the missing messages
+in `_sync/drops/<Mac>.db`, and the primary adds them on its next run, once, without changing anything already
+archived. Before it does, it saves the archive as it was in `~/Library/Application Support/imessage-sync/archive-before-<Mac>.db`.
+Added messages are marked `mac:<Mac>` in the `source` column.
 
 ## The message viewer
 

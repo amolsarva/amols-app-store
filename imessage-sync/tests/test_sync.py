@@ -95,6 +95,66 @@ def test_migration():
         con.close()
 
 
+def test_contribute():
+    """Another Mac still has old messages the archive lacks: contribute, then the primary adds them, once."""
+    with tempfile.TemporaryDirectory() as tmp:
+        t = Path(tmp)
+        img = t / "p.png"
+        subprocess.run(["sips", "-s", "format", "png", "/System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/GenericDocumentIcon.icns",
+                        "--out", str(img)], capture_output=True)
+        cfg = t / "archive/_sync/config.json"
+        cfg.parent.mkdir(parents=True)
+        names = {"name_overrides": {"+15551230001": "Pat Example"}}
+        cfg.write_text(json.dumps(names))
+        make_chat_db(t / "a.db", img)
+        make_chat_db(t / "b.db", img)
+        c = sqlite3.connect(t / "b.db")          # the other Mac: older history, a chat of its own, and one that is newer
+        base = 790_000_000 * NS
+        c.execute("INSERT INTO handle VALUES (9,'+15559990000','iMessage')")
+        c.execute("INSERT INTO chat VALUES (9,'iMessage;-;+15559990000',45,'+15559990000','iMessage',NULL)")
+        c.execute("INSERT INTO chat_handle_join VALUES (9,9)")
+        c.execute("INSERT INTO chat VALUES (10,'SMS;-;+15551230001',45,'+15551230001','SMS',NULL)")   # same person, new chat id
+        c.execute("INSERT INTO chat_handle_join VALUES (10,1)")
+        for rowid, guid, text, h, date, chat in ((20, "old1", "An old zebra", 1, base, 1), (21, "old2", "Only on this Mac", 9, base + NS, 9),
+                                                 (22, "old3", "", 1, base + 2 * NS, 10), (23, "newer", "Tomorrow", 1, 900_000_000 * NS, 1),
+                                                 (24, "m1-again", "Hello there", 1, 800_000_000 * NS, 1)):
+            c.execute("INSERT INTO message(ROWID,guid,text,handle_id,service,date,is_from_me) VALUES (?,?,?,?,'iMessage',?,0)", (rowid, guid, text, h, date))
+            c.execute("INSERT INTO chat_message_join VALUES (?,?)", (chat, rowid))
+        c.execute("INSERT INTO attachment VALUES (5,'olda',?,'old.png','image/png','public.png',10,0)", (str(img),))
+        c.execute("INSERT INTO attachment VALUES (6,'oldb','/nowhere/x.png','x.png','image/png','public.png',10,0)")
+        c.executemany("INSERT INTO message_attachment_join VALUES (22,?)", [(5,), (6,)])
+        c.commit()
+        c.close()
+        base_env = dict(os.environ, IMESSAGE_SYNC_ARCHIVE=str(t / "archive"), IMESSAGE_SYNC_ADDRESSBOOK=str(t / "nobook"), IMESSAGE_SYNC_NO_NOTIFY="1")
+        a = dict(base_env, IMESSAGE_SYNC_CHAT_DB=str(t / "a.db"), IMESSAGE_SYNC_STATE=str(t / "sa"))
+        b = dict(base_env, IMESSAGE_SYNC_CHAT_DB=str(t / "b.db"), IMESSAGE_SYNC_STATE=str(t / "sb"))
+        rows = lambda q: sqlite3.connect(t / "archive/messages.db").execute(q).fetchall()
+        sync(a, "run", "--force")
+        before = rows("SELECT guid, chat_guid, sent_at, text, sender_name, updated_at FROM messages ORDER BY guid")
+        cfg.write_text(json.dumps(dict(names, primary_host="Other-Mac:x")))
+        assert "3 messages in 3 conversations" in sync(b, "contribute", "--dry-run") and not (t / "archive/_sync/drops").exists()
+        cfg.write_text(json.dumps({"primary_host": "Other-Mac:x", "name_overrides": {"+15551230001": "Patty (work)"}}))   # another name there
+        sync(b, "contribute")
+        drop = next((t / "archive/_sync/drops").glob("*.db"))
+        cfg.write_text(json.dumps(names))
+        good = drop.read_bytes()
+        drop.write_bytes(good[:len(good) // 2])   # half-synced by iCloud: nothing added, the run carries on
+        assert "✓ done" in sync(a, "run", "--force") and len(rows("SELECT 1 FROM messages")) == len(before)
+        drop.write_bytes(good)
+        for _ in range(2):                        # the second run must not add anything again
+            sync(a, "run", "--force")
+            assert rows("SELECT guid FROM messages WHERE source LIKE 'mac:%' ORDER BY guid") == [("old1",), ("old2",), ("old3",)]
+        assert rows("SELECT guid, chat_guid, sent_at, text, sender_name, updated_at FROM messages WHERE source IS NULL ORDER BY guid") == before
+        assert sorted(rows("SELECT guid, status FROM attachments WHERE guid LIKE 'old%'")) == [("olda", "done"), ("oldb", "gave_up")]
+        assert rows("SELECT COUNT(*) FROM messages_fts WHERE messages_fts MATCH 'zebra'") == [(1,)]
+        month = next((t / "archive/conversations/people/Pat Example").glob("2026-01.md")).read_text()
+        assert "An old zebra" in month and "[photo: old.png](" in month, month
+        assert rows("SELECT message_count FROM conversations WHERE chat_guid='iMessage;-;+15559990000'") == [(1,)]
+        assert list((t / "sa").glob("archive-before-*.db"))
+        cfg.write_text(json.dumps(dict(names, primary_host="Other-Mac:x")))
+        assert "already has everything" in sync(b, "contribute")
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         t = Path(tmp)
@@ -156,6 +216,7 @@ def main():
         r = subprocess.run([sys.executable, str(SYNC), "run", "--force"], env=env2, capture_output=True, text=True)
         assert r.returncode == 1 and "Full Disk Access" in r.stdout, r.stdout
     test_migration()
+    test_contribute()
     print("all imessage-sync tests passed")
 
 

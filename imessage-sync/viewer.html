@@ -138,7 +138,7 @@ function macMap(r){const w=el('div','mac'),g=el('div','macs');
    if(a.copy!=null&&t){const p=el('progress');p.max=t;p.value=a.copy;p.setAttribute('aria-label',APP[k]+' archive copy');c.append(p);
     c.append(el('small','',a.copy>=t?'Up to date with the archive':N(t-a.copy)+' behind the archive'))}
    if(a.waiting)c.append(el('small','',N(a.waiting)+' in the app are newer than the archive'));
-   if(a.missing>20)c.append(el('div','warn',N(a.missing)+' messages in this Mac’s Messages app are not in the archive, mostly from '+mon(a.gap[0])+' to '+mon(a.gap[1])+'.'))}
+   if(a.missing>20)c.append(el('div','warn',N(a.missing)+' messages in this Mac’s Messages app are not in the archive, mostly from '+mon(a.gap[0])+' to '+mon(a.gap[1])+'.'+(a.sent?' They’ve been handed over, and '+(r.macs.find(x=>x.archives.includes('imessage'))||{host:'the main Mac'}).host+' adds them on its next run.':'')))}
   const jobs=m.archives.map(k=>APP[k]);u.append(c,el('div','wire',jobs.length?'Adds '+jobs.join(' and ')+' to the archive':'Only reads the archive'));g.append(u)}
  const h=el('div','hub');h.append(el('b','','Shared archive in iCloud Drive'),el('div','',Object.keys(APP).filter(k=>r.shared[k]).map(k=>N(r.shared[k])+' '+APP[k]).join(', ')));
  for(const k in APP)if(r.shared[k]&&r.total[k]>r.shared[k])h.append(el('small','',N(r.total[k]-r.shared[k])+' newer '+APP[k]+' messages are on a Mac but not published here yet'));

@@ -503,6 +503,9 @@ class Machines:
                                            "copy": (ist.get("totals") or {}).get("messages")}
         out = []
         for key, m in macs.items():
+            gap = m["apps"].get("imessage") or {}
+            if gap.get("missing"):     # already exported with `contribute`, waiting for the primary to add it
+                gap["sent"] = any(p.stem.lower() == key for p in (im / "drops").glob("*.db"))
             out.append(dict(m, here=key == here.lower(), archives=[a for a, h in roles.items() if h.lower() == key]))
         out.sort(key=lambda m: (not m["here"], m["host"].lower()))
         total = {a: max([m["apps"].get(a, {}).get("copy") or 0 for m in out] +

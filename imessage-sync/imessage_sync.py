@@ -403,7 +403,8 @@ CREATE TABLE IF NOT EXISTS messages(
   text TEXT, service TEXT, item_type INTEGER, reply_to_guid TEXT,
   reaction TEXT, reaction_to_guid TEXT, edited INTEGER DEFAULT 0, unsent INTEGER DEFAULT 0,
   attachment_count INTEGER DEFAULT 0, source_rowid INTEGER, first_seen_at TEXT, updated_at TEXT,
-  source TEXT);  -- NULL = read from the Messages app by the nightly sync; 'import:<name>' = folded in from an older backup
+  source TEXT);  -- NULL = read from the Messages app by the nightly sync; 'import:<name>' = folded in from an older backup;
+               -- 'mac:<name>' = sent in by another Mac with `contribute`
 CREATE INDEX IF NOT EXISTS messages_chat_time ON messages(chat_guid, sent_ns);
 CREATE INDEX IF NOT EXISTS messages_time ON messages(sent_ns);
 CREATE TABLE IF NOT EXISTS attachments(
@@ -567,6 +568,12 @@ def sync_conversations(snap, con, names) -> dict:
     return {"conversations": len(rows), "renamed": moved}
 
 
+ROLLUP = """UPDATE main.conversations SET
+    message_count=(SELECT COUNT(*) FROM main.messages m WHERE m.chat_guid=conversations.chat_guid AND m.reaction IS NULL),
+    first_at=(SELECT MIN(sent_at) FROM main.messages m WHERE m.chat_guid=conversations.chat_guid),
+    last_at=(SELECT MAX(sent_at) FROM main.messages m WHERE m.chat_guid=conversations.chat_guid)"""
+
+
 def sync_messages(snap, con, names, lookback_days=10) -> tuple[dict, set]:
     """Upsert new + recently changed messages. Returns (stats, touched (folder, month, day))."""
     mcols = columns(snap, "message")
@@ -692,10 +699,7 @@ def sync_messages(snap, con, names, lookback_days=10) -> tuple[dict, set]:
             meta_set(con, "orphan_relink_v1", "done")
             meta_set(con, "markdown_full_rebuild", "1")
         # Conversation rollups.
-        con.execute("""UPDATE conversations SET
-            message_count=(SELECT COUNT(*) FROM messages m WHERE m.chat_guid=conversations.chat_guid AND m.reaction IS NULL),
-            first_at=(SELECT MIN(sent_at) FROM messages m WHERE m.chat_guid=conversations.chat_guid),
-            last_at=(SELECT MAX(sent_at) FROM messages m WHERE m.chat_guid=conversations.chat_guid)""")
+        con.execute(ROLLUP)
     total = con.execute("SELECT COUNT(*) FROM messages").fetchone()[0]
     return {"scanned": len(batch), "new": new, "changed": changed, "archive_total": total}, touched
 
@@ -727,6 +731,185 @@ def sync_attachment_rows(snap, con) -> dict:
             added += cur.rowcount
         meta_set(con, "last_attachment_rowid", maxr)
     return {"new_attachments": added}
+
+
+# ── Messages only another Mac has ────────────────────────────────────────────
+# Only the primary Mac writes the archive. Another Mac whose Messages app still holds things the archive lacks
+# runs `contribute`: it leaves those messages in _sync/drops/<Mac>.db, and the primary folds them in once.
+DROPS_DIR = SYNC_DIR / "drops"
+
+
+def local_copy(src: Path, dest: Path) -> None:
+    """Copy a database out of iCloud, waiting out the short locks iCloud takes while syncing."""
+    for i in range(6):
+        try:
+            shutil.copyfile(src, dest)
+            return
+        except OSError as e:
+            if e.errno not in (errno.EDEADLK, errno.EAGAIN) or i == 5:
+                raise
+            time.sleep(2 * (i + 1))
+
+
+def requeue_lost_media(con) -> int:
+    """Put attachments marked saved whose file isn't there back in the queue. Returns how many."""
+    lost = [g for g, p in con.execute("SELECT guid, archive_path FROM attachments WHERE status='done'").fetchall()
+            if not (ARCHIVE / p).exists()]
+    with con:
+        con.executemany("UPDATE attachments SET status='pending', attempts=0, next_try_at=NULL, archive_path=NULL, "
+                        "archive_bytes=NULL WHERE guid=?", [(g,) for g in lost])
+    return len(lost)
+
+
+def cmd_contribute(args) -> int:
+    cfg = load_config()
+    me = this_machine()
+    if cfg.get("primary_host") == me:
+        print("This Mac is the primary: its messages go into the archive every night. Nothing to contribute.")
+        return 0
+    with single_instance():
+        work = Path(tempfile.mkdtemp(prefix="contribute-", dir=STATE_DIR))
+        try:
+            info = take_snapshot(work / "snapshot.db")
+            print(f"Messages on this Mac: {info['messages_in_messages_app']}")
+            local_copy(ARCHIVE / "messages.db", work / "archive.db")
+            con = sqlite3.connect(work / "drop.db")
+            con.executescript(SCHEMA)
+            names, _ = load_contacts(cfg)
+            snap = sqlite3.connect(work / "snapshot.db")
+            sync_conversations(snap, con, names)
+            sync_messages(snap, con, names)
+            sync_attachment_rows(snap, con)
+            snap.close()
+            con.execute("ATTACH DATABASE ? AS arch", (str(work / "archive.db"),))
+            newest = con.execute("SELECT COALESCE(MAX(sent_ns), 0) FROM arch.messages").fetchone()[0]
+            with con:
+                # What the archive has, what is newer than it (the primary gets that itself), and the same
+                # message under another id (same second, same direction, same words).
+                con.execute("DELETE FROM messages WHERE sent_ns > ? OR guid IN (SELECT guid FROM arch.messages)", (newest,))
+                con.execute("""DELETE FROM messages WHERE COALESCE(text, '') <> '' AND EXISTS (SELECT 1 FROM arch.messages a
+                    WHERE a.sent_ns BETWEEN messages.sent_ns - 2000000000 AND messages.sent_ns + 2000000000
+                      AND a.is_from_me = messages.is_from_me AND a.text = messages.text)""")
+                con.execute("DELETE FROM attachments WHERE message_guid NOT IN (SELECT guid FROM messages)")
+                con.execute("DELETE FROM conversations WHERE chat_guid NOT IN (SELECT chat_guid FROM messages WHERE chat_guid IS NOT NULL)")
+            con.execute("DETACH DATABASE arch")
+            n, first, last = con.execute("SELECT COUNT(*), MIN(sent_at), MAX(sent_at) FROM messages").fetchone()
+            if not n:
+                print("The archive already has everything this Mac's Messages app holds.")
+                return 0
+            chats = con.execute("SELECT COUNT(*) FROM conversations").fetchone()[0]
+            print(f"Not in the archive: {n} messages in {chats} conversations, {first[:10]} to {last[:10]}")
+            if args.dry_run:
+                print("Dry run: nothing written.")
+                return 0
+            if cfg["media"].get("enabled", True) and not args.no_media:
+                res, _ = stage_media(con, cfg, float(args.media_budget))
+                gone = requeue_lost_media(con)     # iCloud Drive has been seen dropping a few files just written
+                if gone:
+                    print(f"{gone} saved files had vanished from the archive folder; saving them again")
+                    stage_media(con, cfg, float(args.media_budget))
+                    if requeue_lost_media(con):
+                        print("  some vanished again; they are left out, the messages are not")
+                print(f"Photos and files saved: {res['archived']}; not on this Mac: {res['missing_retry_later']}; "
+                      f"failed: {res['failed']}" + ("; time ran out, run contribute again for the rest" if res["budget_hit"] else ""))
+            with con:   # the primary can't find these files either, so it shouldn't keep looking for them
+                con.execute("UPDATE attachments SET status='gave_up', next_try_at=NULL WHERE status IN ('missing', 'pending', 'failed')")
+                con.execute("DELETE FROM meta")
+                for k, v in (("drop_from", me), ("drop_id", f"{me} {iso(now())}"), ("drop_messages", n)):
+                    meta_set(con, k, v)
+            con.execute("VACUUM")
+            ok = con.execute("PRAGMA integrity_check").fetchone()[0]
+            con.close()
+            if ok != "ok":
+                raise StageError("contribute", f"the export failed its check ({ok})")
+            DROPS_DIR.mkdir(parents=True, exist_ok=True)
+            dest = DROPS_DIR / f"{host().split('.')[0]}.db"
+            tmp = dest.with_name(f".{dest.name}.tmp")
+            shutil.copyfile(work / "drop.db", tmp)
+            os.replace(tmp, dest)
+            print(f"Left for {cfg.get('primary_host') or 'the primary Mac'} to add on its next run: {dest}")
+            return 0
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+
+
+def merge_drops(con, names) -> tuple[dict, set]:
+    """Primary only: add what other Macs contributed. Each drop goes in once, all of it or none of it.
+    Existing messages are never changed. Returns (stats, touched (folder, month, day))."""
+    added, files, touched, seen = 0, 0, set(), 0
+    for path in sorted(DROPS_DIR.glob("*.db")) if DROPS_DIR.is_dir() else []:
+        work = STATE_DIR / f"merge-{path.name}"
+        try:
+            local_copy(path, work)
+            check = sqlite3.connect(work)
+            ok = check.execute("PRAGMA integrity_check").fetchone()[0]
+            drop_id, expect = meta_get(check, "drop_id"), int(meta_get(check, "drop_messages", -1))
+            have = check.execute("SELECT COUNT(*) FROM messages").fetchone()[0]
+            check.close()
+            if ok != "ok" or not drop_id or have != expect:
+                raise StageError("merge", f"{path.name} is incomplete ({ok}, {have} of {expect} messages)",
+                                 "It is tried again next run; if this repeats, run contribute again on that Mac.")
+            if meta_get(con, f"drop:{path.stem}") == drop_id:
+                continue
+            seen += 1
+            keep = STATE_DIR / f"archive-before-{path.stem}.db"   # the way back, on this Mac's own disk
+            b = sqlite3.connect(keep)
+            con.commit()
+            with b:
+                con.backup(b)
+            b.close()
+            con.execute("ATTACH DATABASE ? AS d", (str(work),))
+            try:
+                with con:
+                    canon = canonical_folders(con)
+                    known = {}   # number or address -> the (name, folder) the archive already uses for that person
+                    for k_name, k_folder, k_parts in con.execute("SELECT name, folder, participants FROM main.conversations "
+                                                                 "WHERE kind <> 'group' ORDER BY message_count").fetchall():
+                        k_people = json.loads(k_parts or "[]")
+                        if len(k_people) == 1:
+                            known[handle_key(k_people[0]["handle"])] = (k_name, k_folder)
+                    for guid, ident, display, kind, service, parts in con.execute(
+                            "SELECT chat_guid, chat_identifier, display_name, kind, service, participants FROM d.conversations "
+                            "WHERE chat_guid NOT IN (SELECT chat_guid FROM main.conversations)").fetchall():
+                        people = json.loads(parts or "[]")
+                        hs = [p["handle"] for p in people]
+                        # This Mac's contacts first, so one person doesn't end up in two folders.
+                        both = {handle_key(p["handle"]): p["name"] for p in people if p.get("name")}
+                        both.update({handle_key(h): resolve_name(h, names) for h in hs if resolve_name(h, names)})
+                        kind, name, folder = derive_conversation(guid, ident, 43 if kind == "group" else 45, display, hs, both)
+                        if kind != "group" and len(hs) == 1 and handle_key(hs[0]) in known:
+                            name, folder = known[handle_key(hs[0])]
+                        folder = canon.setdefault(folder.lower(), folder)
+                        con.execute("""INSERT INTO conversations(chat_guid, chat_identifier, display_name, name, kind, service,
+                                participants, folder, updated_at) VALUES (?,?,?,?,?,?,?,?,?)""",
+                                    (guid, ident, display, name, kind, service,
+                                     json.dumps([{"handle": h, "name": both.get(handle_key(h))} for h in hs], ensure_ascii=False),
+                                     folder, iso(now())))
+                    folders = dict(con.execute("SELECT chat_guid, folder FROM main.conversations").fetchall())
+                    cols = ("chat_guid, is_from_me, sender_handle, sender_name, text, service, item_type, reply_to_guid, "
+                            "reaction, reaction_to_guid, edited, unsent, attachment_count")
+                    stamp = iso(now())
+                    for guid, ns, *rest in con.execute(f"SELECT guid, sent_ns, {cols} FROM d.messages ORDER BY sent_ns").fetchall():
+                        t = apple_to_dt(ns)      # written in this Mac's time zone, like every other row
+                        if not rest[1]:
+                            rest[3] = resolve_name(rest[2] or "", names) or rest[3]
+                        cur = con.execute(f"""INSERT OR IGNORE INTO messages(guid, sent_ns, {cols}, sent_at, first_seen_at,
+                                updated_at, source) VALUES ({','.join('?' * 19)})""",
+                                          (guid, ns, *rest, iso(t), stamp, stamp, f"mac:{path.stem}"))
+                        if cur.rowcount and t:
+                            added += 1
+                            touched.add((folders.get(rest[0], "other/unknown"), f"{t:%Y-%m}", f"{t:%Y-%m-%d}"))
+                    acols = ("guid, message_guid, chat_guid, sent_ns, source_path, name, mime, uti, bytes, kind, status, "
+                             "attempts, next_try_at, last_error, archive_path, archive_bytes, updated_at")
+                    files += con.execute(f"INSERT OR IGNORE INTO main.attachments({acols}) SELECT {acols} FROM d.attachments").rowcount
+                    con.execute(ROLLUP)
+                    meta_set(con, f"drop:{path.stem}", drop_id)
+            finally:
+                con.execute("DETACH DATABASE d")
+            log(f"  added {added} messages from {path.stem}; the archive as it was before: {keep}")
+        finally:
+            work.unlink(missing_ok=True)
+    return {"macs": seen, "new": added, "attachments": files}, touched
 
 
 def media_kind(name: str, mime: str, uti: str) -> str | None:
@@ -1193,6 +1376,8 @@ def _describe_stage(name: str, s: dict) -> tuple[str, str]:
         return "4. Messages", f"{g('new', 0)} new messages saved, {g('changed', 0)} updated. The archive now holds {g('archive_total', '?')}."
     if name == "attachments":
         return "5. Photos & files found", f"{g('new_attachments', 0)} new attachments found in Messages."
+    if name == "other macs":
+        return "From your other Macs", f"{g('new', 0)} messages added that only another Mac had."
     if name == "media":
         bits = [f"{g('archived', 0)} saved"]
         if g("still_queued"):
@@ -1415,6 +1600,10 @@ def cmd_run(args) -> int:
             _, touched = stage("messages", sync_messages, snap, con, names)
             stage("attachments", sync_attachment_rows, snap, con)
             snap.close()
+            if DROPS_DIR.is_dir():
+                merged = stage("other macs", merge_drops, con, names, fatal=False)
+                if merged:
+                    touched |= merged[1]
             media_touched = set()
             if cfg["media"].get("enabled", True) and not args.no_media:
                 budget = args.media_budget if args.media_budget is not None else cfg["media"]["budget_minutes"]
@@ -1626,12 +1815,16 @@ def main(argv=None) -> int:
     sub.add_parser("doctor")
     sub.add_parser("retry-media")
     sub.add_parser("take-over")
+    c = sub.add_parser("contribute", help="not the primary Mac: send it the messages only this Mac has")
+    c.add_argument("--dry-run", action="store_true", help="count them, write nothing")
+    c.add_argument("--no-media", action="store_true")
+    c.add_argument("--media-budget", type=float, default=0, help="minutes for photos and files (0 = unlimited)")
     args = ap.parse_args(argv)
     if args.cmd == "run":
         seed_from_published()
         return cmd_run(args)
     return {"status": cmd_status, "render-status": cmd_render_status, "doctor": cmd_doctor, "retry-media": cmd_retry_media,
-            "take-over": cmd_take_over}.get(args.cmd, lambda a: (ap.print_help(), 0)[1])(args)
+            "take-over": cmd_take_over, "contribute": cmd_contribute}.get(args.cmd, lambda a: (ap.print_help(), 0)[1])(args)
 
 
 if __name__ == "__main__":
