@@ -254,7 +254,7 @@
     .dim { color: #738195; }
 
     .toolbar {
-      margin: 8px 0 22px;
+      margin: 8px auto 22px;
       padding: 14px;
       display: grid;
       grid-template-columns: minmax(260px, 1fr) auto;
@@ -340,7 +340,7 @@
     .howto-grid {
       margin-top: 18px;
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 14px;
     }
 
@@ -424,7 +424,7 @@
     .feature {
       position: relative;
       min-height: 180px;
-      padding: 20px;
+      padding: 20px 20px 66px;
       overflow: hidden;
       border: 1px solid rgba(255, 255, 255, 0.12);
       border-radius: 8px;
@@ -666,7 +666,7 @@
   <main>
     <section class="shell hero">
       <div class="hero-copy">
-        <span class="kicker">34 working notes turned into products</span>
+        <span class="kicker"><span id="stat-kicker"></span> working notes turned into products</span>
         <h1>Amol's App Store</h1>
         <p>A shelf of public experiments, agents, web apps, and Mac tools: oral-history bots, workplace-evidence systems, sleep jokes that became apps, and the small local utilities that keep the machine clean enough to keep shipping.</p>
         <div class="stats" aria-label="Catalog stats">
@@ -704,8 +704,14 @@
     <section class="shell">
       <div class="howto" aria-label="How to get going">
         <h2>How to get going</h2>
-        <p>You don't need to be a programmer. Everything here is one of three types — find the kind of tool you want, and follow the matching path.</p>
+        <p>You don't need to be a programmer. Everything here is one of four types — find the kind of tool you want, and follow the matching path.</p>
         <div class="howto-grid">
+          <div class="howto-step">
+            <span class="badge">💻 &nbsp;Mac apps</span>
+            <h3>Download &amp; drag</h3>
+            <p>Hit <strong>Download</strong> on <strong>Volley</strong>, <strong>Rally</strong>, <strong>Dunbar</strong> or <strong>Gossip</strong>, then drag it to Applications. The first time, allow it in System Settings ▸ Privacy &amp; Security ▸ <strong>Open Anyway</strong>. <strong>Details</strong> has the steps.</p>
+            <span class="level">A little setup</span>
+          </div>
           <div class="howto-step">
             <span class="badge">🌐 &nbsp;Web apps</span>
             <h3>Just click and use</h3>
@@ -726,7 +732,7 @@
           </div>
         </div>
         <div class="howto-note">
-          💡 First time opening a downloaded Mac script, macOS may warn it's from an "unidentified developer." Right-click the file → <strong>Open</strong> → <strong>Open</strong> once, and you're set. Want the full collection and per-tool instructions? See the <a href="https://github.com/amolsarva/amols-app-store" target="_blank" rel="noopener" style="color:var(--green);">GitHub shelf</a>.
+          💡 First time opening a downloaded Mac script, macOS may warn it's from an "unidentified developer." Go to System Settings → Privacy &amp; Security → <strong>Open Anyway</strong> once, and you're set. Want the full collection and per-tool instructions? See the <a href="https://github.com/amolsarva/amols-app-store" target="_blank" rel="noopener" style="color:var(--green);">GitHub shelf</a>.
         </div>
       </div>
     </section>
@@ -763,6 +769,100 @@
   <script>
     // catalog:start
     const apps = [
+  {
+    "id": "dunbar",
+    "name": "Dunbar",
+    "slug": "dunbar",
+    "icon": "🫂",
+    "category": "contacts",
+    "tags": [
+      "mac-tool",
+      "mac-app",
+      "relationships",
+      "messages",
+      "whatsapp"
+    ],
+    "color": "linear-gradient(135deg, #334155, #1d4ed8)",
+    "summary": "Ranks who you're actually close to from how you message people, then learns from your corrections. Everything stays on your Mac.",
+    "story": "Named for Robin Dunbar, who proposed that we can keep up about 150 relationships. It shows its evidence for each person, you tell it where it's wrong, and it earns the right to adjust the rest.",
+    "path": "https://amolsarva.com/dunbar/",
+    "liveUrl": "https://amolsarva.com/dunbar/",
+    "downloadUrl": "https://amolsarva.com/downloads/dunbar/Dunbar-0.1.0.dmg",
+    "getLabel": "Download",
+    "featured": true,
+    "isNew": true
+  },
+  {
+    "id": "gossip",
+    "name": "Gossip",
+    "slug": "gossip",
+    "icon": "💌",
+    "category": "contacts",
+    "tags": [
+      "mac-tool",
+      "mac-app",
+      "relationships",
+      "messages",
+      "follow-up"
+    ],
+    "color": "linear-gradient(135deg, #14281f, #c2185b)",
+    "summary": "Seven people a day to get back in touch with, and a first draft of what to say. You press send, never the app.",
+    "story": "Dunbar works out who you're close to; Gossip helps you keep them. It finds who's waiting on you and who has gone quiet, and drafts something that fits. No AI service, no server.",
+    "path": "https://amolsarva.com/gossip/",
+    "liveUrl": "https://amolsarva.com/gossip/",
+    "downloadUrl": "https://amolsarva.com/downloads/gossip/Gossip-0.1.0.dmg",
+    "getLabel": "Download",
+    "featured": true,
+    "isNew": true
+  },
+  {
+    "id": "rally",
+    "name": "Rally",
+    "slug": "rally",
+    "icon": "📣",
+    "category": "contacts",
+    "tags": [
+      "mac-tool",
+      "mac-app",
+      "messages",
+      "whatsapp",
+      "outreach",
+      "ai"
+    ],
+    "color": "linear-gradient(135deg, #ef5b4c, #f2a04a)",
+    "summary": "A command center for personal messages: pick people, write once or tailor each one, send one at a time, and see who wrote back.",
+    "story": "Built for the note you mean to send to a hundred people but want each of them to feel was theirs. Dry run first, every message shown before it goes, and nobody gets it twice. Works with Dunbar and Volley.",
+    "path": "https://amolsarva.com/rally/",
+    "liveUrl": "https://amolsarva.com/rally/",
+    "downloadUrl": "https://amolsarva.com/downloads/rally/Rally-0.4.0.dmg",
+    "getLabel": "Download",
+    "featured": true,
+    "isNew": true
+  },
+  {
+    "id": "volley",
+    "name": "Volley",
+    "slug": "volley",
+    "icon": "🏐",
+    "category": "productivity",
+    "tags": [
+      "mac-tool",
+      "mac-app",
+      "gmail",
+      "email",
+      "ai",
+      "voice"
+    ],
+    "color": "linear-gradient(135deg, #1d4ed8, #7fb0ff)",
+    "summary": "Clear Gmail five emails at a time. Each is one line: numbers pick, one letter decides, or say it out loud.",
+    "story": "Mail comes at you in fives and you knock it back. Agree with every suggestion and it's one key, Space. It learns from what you do, and nothing is archived or sent until you say so.",
+    "path": "https://amolsarva.com/volley/",
+    "liveUrl": "https://amolsarva.com/volley/",
+    "downloadUrl": "https://amolsarva.com/downloads/volley/Volley-0.7.1.dmg",
+    "getLabel": "Download",
+    "featured": true,
+    "isNew": true
+  },
   {
     "id": "taal-lab-dutch",
     "name": "Taal Lab — Dutch for polyglots",
@@ -1394,10 +1494,12 @@
 
     function readmeUrl(app) {
       if (app.repoUrl) return app.repoUrl;
+      if (app.liveUrl) return app.liveUrl;
       return `${repo}/tree/main/${app.slug}`;
     }
 
     function getUrl(app) {
+      if (app.downloadUrl) return app.downloadUrl;
       if (app.liveUrl) return app.liveUrl;
       if (app.repoUrl) return app.repoUrl;
       if (app.path.startsWith("downloads/")) return app.path;
@@ -1406,6 +1508,7 @@
     }
 
     document.getElementById("stat-apps").textContent = apps.length;
+    document.getElementById("stat-kicker").textContent = apps.length;
     document.getElementById("stat-featured").textContent = apps.filter(app => app.featured).length;
 
     function renderFilters() {

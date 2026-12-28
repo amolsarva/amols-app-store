@@ -42,11 +42,12 @@ NEW_DAYS = 60
 NOT_TOOLS = {"supporting-files", "downloads", "__pycache__"}
 
 SECTION_ORDER = [
-    "Web apps", "Chrome extensions", "Messages: archive & backup", "Storage & cleanup",
+    "Mac apps", "Web apps", "Chrome extensions", "Messages: archive & backup", "Storage & cleanup",
     "Contacts & data", "Messaging campaigns (outreach)", "Keeping the machine healthy",
     "Home & gadgets", "Creative experiments", "Other",
 ]
 SECTION_BLURB = {
+    "Mac apps": "Download, drag to Applications, open. Each page has the steps for the first open.",
     "Web apps": "No download, no install. Click and go.",
     "Chrome extensions": "Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, pick the folder.",
     "Messages: archive & backup": "Keep every conversation, readable by you and your AIs, without Messages hoarding your disk.",
@@ -136,7 +137,7 @@ def store_apps(tools) -> list[dict]:
              "icon": t["icon"], "category": t.get("category", "mac-tool"), "tags": t.get("tags", []),
              "color": t.get("color", "#64748b"), "summary": t["summary"], "story": t.get("story") or "",
              "path": t.get("store_path") or t.get("path") or f"{t['folder']}/"}
-        for k in ("repoUrl", "liveUrl", "getLabel"):
+        for k in ("repoUrl", "liveUrl", "downloadUrl", "getLabel"):
             if t.get(k):
                 a[k] = t[k]
         if t.get("featured"):
@@ -172,8 +173,10 @@ def store_feed(tools) -> dict:
         if kind not in ("mac-script", "chrome-extension", "web-app"):
             kind = "web-app" if not t.get("_tracked") else "mac-script"
         slug, path = a["slug"], a["path"]
-        info = a.get("repoUrl") or f"{STORE_REPO_URL}/tree/main/{slug}"
-        if a.get("liveUrl"):
+        info = a.get("repoUrl") or a.get("liveUrl") or f"{STORE_REPO_URL}/tree/main/{slug}"
+        if a.get("downloadUrl"):   # a Mac app: getUrl is the DMG, liveUrl its page
+            get = a["downloadUrl"]
+        elif a.get("liveUrl"):
             get = a["liveUrl"]
         elif a.get("repoUrl"):
             get = a["repoUrl"]
@@ -240,9 +243,9 @@ _Status: draft. Edit, then post (LinkedIn / X / newsletter). Delete this line wh
 
 {t.get('story') or ''}
 
-Free, open, runs on your own Mac. Get it: {LIVE_URL} · Source: {link(t) if t.get('repoUrl') else GITHUB + '/tree/main/' + slug}
+{f"Free for Mac. Get it: {link(t)}" if t.get("downloadUrl") else f"Free, open, runs on your own Mac. Get it: {LIVE_URL} · Source: " + (link(t) if t.get("repoUrl") else GITHUB + "/tree/main/" + slug)}
 
-#mac #opensource #tools
+#mac {"#apps" if t.get("downloadUrl") else "#opensource #tools"}
 """, encoding="utf-8")
         made.append(p)
     return made
