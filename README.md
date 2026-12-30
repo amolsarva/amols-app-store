@@ -32,7 +32,7 @@ If a tool looks useful but the steps feel intimidating, the easiest path is alwa
 
 - 🏐 **[Volley](https://amolsarva.com/volley/)** (2026-12-28): Clear Gmail five emails at a time. Each is one line: numbers pick, one letter decides, or say it out loud.
 - 📣 **[Rally](https://amolsarva.com/rally/)** (2026-12-28): A command center for personal messages: pick people, write once or tailor each one, send one at a time, and see who wrote back.
-- 🫂 **[Dunbar](https://amolsarva.com/dunbar/)** (2026-12-28): Ranks who you're actually close to from how you message people, then learns from your corrections. Everything stays on your Mac.
+- 🫂 **[Dunbar](https://amolsarva.com/dunbar/)** (2026-12-28): Ranks who you're actually close to from how you message people, then learns from your corrections. Everything stays on your Mac unless you turn on iPhone sync.
 - 💌 **[Gossip](https://amolsarva.com/gossip/)** (2026-12-28): Seven people a day to get back in touch with, and a first draft of what to say. You press send, never the app.
 - 🇧🇪 **[Taal Lab — Dutch for polyglots](https://taal-lab-dutch.asarva.chatgpt.site)** (2026-12-21): A mobile-friendly Dutch learning lab for polyglots: chapter-by-chapter lessons, audio, flashcards, spaced repetition and personal mastery tracking.
 - 🧠 **[Amol's Mac Memory Optimizer](./memory-optimizer/)** (2026-12-08): Explains why a Mac keeps running out of RAM and disk (swap, leaks, memory kills, noisy background jobs, beta leftovers) and moves safe caches to the Trash.
@@ -47,7 +47,7 @@ Download, drag to Applications, open. Each page has the steps for the first open
 
 | Tool | What it does |
 |------|--------------|
-| 🫂 **[Dunbar](https://amolsarva.com/dunbar/)** 🆕 | Ranks who you're actually close to from how you message people, then learns from your corrections. Everything stays on your Mac. |
+| 🫂 **[Dunbar](https://amolsarva.com/dunbar/)** 🆕 | Ranks who you're actually close to from how you message people, then learns from your corrections. Everything stays on your Mac unless you turn on iPhone sync. |
 | 💌 **[Gossip](https://amolsarva.com/gossip/)** 🆕 | Seven people a day to get back in touch with, and a first draft of what to say. You press send, never the app. |
 | 📣 **[Rally](https://amolsarva.com/rally/)** 🆕 | A command center for personal messages: pick people, write once or tailor each one, send one at a time, and see who wrote back. |
 | 🏐 **[Volley](https://amolsarva.com/volley/)** 🆕 | Clear Gmail five emails at a time. Each is one line: numbers pick, one letter decides, or say it out loud. |
