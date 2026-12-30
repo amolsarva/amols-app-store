@@ -37,7 +37,7 @@ bash ~/Documents/root/mac-scripts/whatsapp-sync/run.sh setup
 Installs the optional pieces: `idevicebackup2` (Homebrew `libimobiledevice`), the encrypted-backup
 decrypter (`iphone_backup_decrypt`, in a python-guard venv outside iCloud), the WhatsApp Web runtime
 (Node, Baileys, outside iCloud) and the every-3-hours Plan A job with its Full Disk Access helper
-(`~/Applications/WhatsApp Sync.app`; grant it once in System Settings, `run.sh grant` helps).
+(`~/Applications/WhatsApp Sync.app`, or `/Applications` if you move it there and run `run.sh install` again; grant it once in System Settings, `run.sh grant` helps).
 
 ## Easiest: the menu
 

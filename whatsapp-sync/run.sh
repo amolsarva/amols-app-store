@@ -135,7 +135,8 @@ case "${1:-now}" in
   take-over)    exec "$PY" "$SYNC" take-over ;;
   open)         open "$ARCHIVE/INDEX.md" 2>/dev/null || open "$ARCHIVE" ;;
   grant)        open "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"
-                open -R "$HOME/Applications/WhatsApp Sync.app"
+                APP="$HOME/Applications/WhatsApp Sync.app"; [[ -d "$APP" ]] || APP="/Applications/WhatsApp Sync.app"
+                open -R "$APP"
                 echo "Drag WhatsApp Sync.app into the Full Disk Access list and switch it ON. Then: run.sh doctor" ;;
   install)      exec bash "$REPO/install.sh" ;;
   uninstall)    exec bash "$REPO/install.sh" --uninstall ;;

@@ -52,7 +52,7 @@ find_large_folders() {
     echo ""
     header "📁 Preparing folder list"
     # cut (not awk) so folder names containing spaces stay intact
-    grep -E '^[0-9.]+[KMGT]?\s' /tmp/bigfolders.txt | cut -f2- | sort -u > /tmp/scanlist.txt
+    grep -E '^ *[0-9.]+[BKMGT]?[[:space:]]' /tmp/bigfolders.txt | cut -f2- | sort -u > /tmp/scanlist.txt
 
     echo -e "${GREEN}Found $(wc -l < /tmp/scanlist.txt) candidate heavy folders.${RESET}"
 }
@@ -70,7 +70,7 @@ analyze_folder() {
     fi
 
     # Collect file stats safely
-    LAST_MOD=$(sudo find "$folder" -type f -printf "%T@\n" 2>/dev/null \
+    LAST_MOD=$(sudo find "$folder" -type f -exec stat -f %m {} + 2>/dev/null \
         | sort -n | tail -1)
 
     # Convert timestamp if possible

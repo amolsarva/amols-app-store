@@ -6,6 +6,14 @@ ICLOUD_ROOT="$HOME/Library/Mobile Documents"
 LARGE_THRESHOLD_MB=200   # adjust this, e.g., 200MB+
 WINDOW_MINUTES=30        # similar time-window for grouping large files
 
+# Answers come from the keyboard, not from the file lists being piped around.
+ask() { local a=""; printf "%s" "$1" > /dev/tty; IFS= read -r a < /dev/tty || true; [ "$a" = "y" ]; }
+# Removed files go to the Trash, so a wrong answer can be undone.
+toss() {
+    if [ -x /usr/bin/trash ]; then /usr/bin/trash "$1"
+    else local d="$HOME/.Trash/$(basename "$1")"; [ ! -e "$d" ] || d="$d $(date +%s)"; mv "$1" "$d"; fi
+}
+
 echo "Scanning iCloud for files…"
 TMP_ALL=$(mktemp)
 find "$ICLOUD_ROOT" -type f -not -path "*/.Trash/*" > "$TMP_ALL"
@@ -22,11 +30,16 @@ while IFS= read -r FILE; do
     if [ "$SIZE" -lt 4096 ]; then
         continue
     fi
+    # Not downloaded to this Mac: skip it rather than pull it all down just to compare
+    if [ "$(stat -f%b "$FILE")" -eq 0 ]; then
+        continue
+    fi
     HASH=$(shasum -a 256 "$FILE" | awk '{print $1}')
     printf "%s\t%s\n" "$HASH" "$FILE" >> "$HASHES"
 done < "$TMP_ALL"
 
-sort "$HASHES" | uniq -w 64 -D > "$HASHES.dupes"
+# macOS uniq has no -w, so awk keeps every line whose hash appears more than once
+touch "$HASHES"; sort "$HASHES" | awk -F'\t' '{n[$1]++; l[NR]=$0; h[NR]=$1} END{for(i=1;i<=NR;i++) if(n[h[i]]>1) print l[i]}' > "$HASHES.dupes"
 
 process_duplicate_group() {
     FILES=()
@@ -63,10 +76,9 @@ process_duplicate_group() {
         echo "Size: $SIZE bytes"
         echo "Modified: $(stat -f%Sm "$FILE")"
         echo
-        read -p "Delete this file? (y/n) " ANS
-        if [ "$ANS" = "y" ]; then
-            rm "$FILE"
-            echo "Deleted."
+        if ask "Move this file to the Trash? (y/n) "; then
+            toss "$FILE"
+            echo "Moved to the Trash."
         else
             echo "Skipped."
         fi
@@ -122,7 +134,7 @@ PREV_TIME=0
 GROUP=""
 
 flush_large_group() {
-    COUNT=$(printf "%s" "$GROUP" | grep -c .)
+    COUNT=$(printf "%s" "$GROUP" | grep -c . || true)
     if [ "$COUNT" -le 1 ]; then
         GROUP=""
         return
@@ -131,26 +143,24 @@ flush_large_group() {
     echo
     echo "-------------------------------------------"
     echo "Large-file cluster:"
-    FILES_LIST=$(echo "$GROUP" | awk -F'\t' '{print $4}')
+    FILES_LIST=$(printf "%s" "$GROUP" | awk -F'\t' '{print $4}')
     echo "$FILES_LIST" | nl
 
     echo
-    read -p "Delete ALL these files? (y/n) " ALLANS
-    if [ "$ALLANS" = "y" ]; then
+    if ask "Move ALL these files to the Trash? (y/n) "; then
         echo "$FILES_LIST" | while read -r F; do
-            rm "$F"
-            echo "Deleted $F"
+            toss "$F"
+            echo "Moved to the Trash: $F"
         done
     else
         echo
         echo "Review individually:"
-        echo "$GROUP" | while IFS=$'\t' read -r SIZE MTIME EXT FILE; do
+        printf "%s" "$GROUP" | while IFS=$'\t' read -r SIZE MTIME EXT FILE; do
             echo "Path: $FILE"
             echo "Size: $SIZE bytes"
             echo "Modified: $(stat -f%Sm "$FILE")"
             echo
-            read -p "Delete? (y/n) " ANS
-            [ "$ANS" = "y" ] && rm "$FILE" && echo "Deleted."
+            if ask "Move to the Trash? (y/n) "; then toss "$FILE"; echo "Moved to the Trash."; fi
             echo
         done
     fi
@@ -161,7 +171,7 @@ flush_large_group() {
 while IFS=$'\t' read -r SIZE MTIME EXT FILE; do
     if [ "$EXT" != "$PREV_EXT" ]; then
         flush_large_group
-        GROUP="$SIZE\t$MTIME\t$EXT\t$FILE\n"
+        GROUP="$SIZE"$'\t'"$MTIME"$'\t'"$EXT"$'\t'"$FILE"$'\n'
         PREV_EXT="$EXT"
         PREV_TIME="$MTIME"
         continue
@@ -169,10 +179,10 @@ while IFS=$'\t' read -r SIZE MTIME EXT FILE; do
 
     DIFF=$((MTIME - PREV_TIME))
     if [ "$DIFF" -le $((WINDOW_MINUTES * 60)) ]; then
-        GROUP="${GROUP}$SIZE\t$MTIME\t$EXT\t$FILE\n"
+        GROUP="${GROUP}$SIZE"$'\t'"$MTIME"$'\t'"$EXT"$'\t'"$FILE"$'\n'
     else
         flush_large_group
-        GROUP="$SIZE\t$MTIME\t$EXT\t$FILE\n"
+        GROUP="$SIZE"$'\t'"$MTIME"$'\t'"$EXT"$'\t'"$FILE"$'\n'
     fi
 
     PREV_TIME="$MTIME"

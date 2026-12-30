@@ -12,6 +12,7 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LABEL="com.amol.imessage-sync"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 APP="$HOME/Applications/iMessage Sync.app"
+[[ -d "$APP" || ! -d "/Applications/iMessage Sync.app" ]] || APP="/Applications/iMessage Sync.app"   # moved there by hand: use it, don't build a second one
 BIN="$APP/Contents/MacOS/iMessageSync"
 LOGDIR="$HOME/Library/Logs/imessage-sync"
 DOMAIN="gui/$(id -u)"

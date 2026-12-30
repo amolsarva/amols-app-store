@@ -137,7 +137,8 @@ case "${1:-now}" in
                 grep -q 'id="browse"' "$ARCHIVE/_sync/status.html" 2>/dev/null || "$PY" "$SYNC" render-status || true
                 open "$ARCHIVE/_sync/status.html" ;;
   grant)        open "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"
-                open -R "$HOME/Applications/iMessage Sync.app"
+                APP="$HOME/Applications/iMessage Sync.app"; [[ -d "$APP" ]] || APP="/Applications/iMessage Sync.app"
+                open -R "$APP"
                 echo "Opened Full Disk Access and revealed iMessage Sync.app."
                 echo "Drag the app from Finder into the list (or press + and pick it), then switch it ON."
                 echo "Then run: doctor" ;;

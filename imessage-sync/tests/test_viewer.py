@@ -56,7 +56,7 @@ def make_whatsapp(path: Path):
         c.execute("INSERT INTO messages(uid,chat_jid,ts,sent_at,from_me,sender_name,type,text,media_id) VALUES(?,?,?,?,0,'Ana',?,?,?)",
                   (f"id:{i}", chat, 2_000_000_000 + i, f"2033-05-18T03:33:2{i}", typ, text, media))
     c.execute("INSERT INTO media(id,message_uid,kind,orig_name,archive_path,status) VALUES('p','id:1','photos','w.jpg','media/photos/w.jpg','done')")
-    c.execute("INSERT INTO runs(host,source,ok,note) VALUES(?,'mac',1,?)", (socket.gethostname().split(".")[0], json.dumps({"seen": 77})))
+    c.execute("INSERT INTO runs(host,source,ok,note) VALUES(?,'mac',1,?)", (imessage_sync.host(), json.dumps({"seen": 77})))
     c.commit()
     c.close()
 
@@ -87,6 +87,45 @@ def test_icloud_stall():
             v.evicted, v.subprocess = real, subprocess
 
 
+def test_future_date_and_name():
+    """A message dated in the future (Send Later) must not hide newer ones, and the Mac's name must match the syncs'."""
+    import imessage_viewer as v
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        (t / "archive").mkdir()
+        make_db(t / "archive/messages.db")
+        now = int((time.time() - v.APPLE_EPOCH) * 1e9)
+        c = sqlite3.connect(t / "archive/messages.db")
+        row = dict(zip([d[1] for d in c.execute("PRAGMA table_info(messages)")], c.execute("SELECT * FROM messages WHERE reaction IS NULL LIMIT 1").fetchone()))
+        for guid, ns, at in (("recent", now - 10**12, "recent"), ("later", now + 10**15, "future")):
+            r = dict(row, guid=guid, sent_ns=ns, sent_at=at)
+            r.pop("id", None)
+            c.execute(f"INSERT INTO messages({','.join(r)}) VALUES({','.join('?' * len(r))})", list(r.values()))
+        c.commit()
+        c.close()
+        c = sqlite3.connect(t / "chat.db")
+        c.execute("CREATE TABLE message(guid TEXT, date INTEGER, associated_message_type INTEGER, item_type INTEGER, is_from_me INTEGER, is_sent INTEGER, error INTEGER)")
+        c.execute("INSERT INTO message VALUES('fresh',?,0,0,0,0,0),('unsent',?,0,0,1,0,22)", (now - 10**11, now - 10**13))
+        c.commit()
+        c.close()
+        a = v.Archive("imessage", "imessage", v.APPLE_EPOCH, 1e9)
+        a.state, a.root, a.master, a.shared, a.cache = t, t / "archive", t / "archive.db", t / "archive/messages.db", t / "viewer-cache.db"
+        apps, chat, gethost = v.APPS, v.CHAT_DB, socket.gethostname
+        v.APPS, v.CHAT_DB = {"imessage": a}, t / "chat.db"
+        socket.gethostname = lambda: "some-dhcp-name"
+        try:
+            a.database()
+            if a.fetching:
+                a.fetching.join(10)
+            assert a.conversations()["newest"] == "recent"
+            out = v.Machines.count_here()
+            im = out["apps"]["imessage"]
+            assert (im["newest"], im["waiting"], im["missing"]) == ("recent", 1, 0), im
+            assert out["host"] == imessage_sync.host().split(".")[0], out["host"]
+        finally:
+            v.APPS, v.CHAT_DB, socket.gethostname = apps, chat, gethost
+
+
 def test_results_page():
     with tempfile.TemporaryDirectory() as t:
         old, imessage_sync.ARCHIVE = imessage_sync.ARCHIVE, Path(t) / "imessage-backups/archive"
@@ -104,6 +143,7 @@ def test_results_page():
 
 def main():
     test_icloud_stall()
+    test_future_date_and_name()
     test_results_page()
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)
@@ -124,8 +164,8 @@ def main():
         (t / "archive/_sync/status.json").write_text(json.dumps({"primary": "Other-Mac:x", "last_success": "2026-06-01T02:00:00", "totals": {"messages": 302},
             "runs": [{"stages": {"snapshot": {"messages_in_messages_app": 50}}}]}))
         c = sqlite3.connect(t / "chat.db")
-        c.execute("CREATE TABLE message(guid TEXT, date INTEGER, associated_message_type INTEGER, item_type INTEGER)")
-        c.executemany("INSERT INTO message VALUES(?,?,0,0)", [("m1", 1000), ("lost", 1001), ("fresh", 99999)])
+        c.execute("CREATE TABLE message(guid TEXT, date INTEGER, associated_message_type INTEGER, item_type INTEGER, is_from_me INTEGER, is_sent INTEGER, error INTEGER)")
+        c.executemany("INSERT INTO message VALUES(?,?,0,0,0,0,0)", [("m1", 1000), ("lost", 1001), ("fresh", 99999)])
         c.commit()
         c.close()
         p = subprocess.Popen([sys.executable, str(ROOT / "imessage_viewer.py")], env=env, stdout=subprocess.DEVNULL)

@@ -12,7 +12,9 @@ set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LABEL="com.amol.imessage-viewer"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
-BIN="$HOME/Applications/iMessage Sync.app/Contents/MacOS/iMessageSync"
+APP="$HOME/Applications/iMessage Sync.app"
+[[ -d "$APP" || ! -d "/Applications/iMessage Sync.app" ]] || APP="/Applications/iMessage Sync.app"   # moved there by hand: use it, don't build a second one
+BIN="$APP/Contents/MacOS/iMessageSync"
 VIEWERBIN="$HOME/Library/Application Support/imessage-sync/viewer"
 LOGDIR="$HOME/Library/Logs/imessage-sync"
 DOMAIN="gui/$(id -u)"

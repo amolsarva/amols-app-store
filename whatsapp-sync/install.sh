@@ -12,6 +12,7 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LABEL="com.amol.whatsapp-sync"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 APP="$HOME/Applications/WhatsApp Sync.app"
+[[ -d "$APP" || ! -d "/Applications/WhatsApp Sync.app" ]] || APP="/Applications/WhatsApp Sync.app"   # moved there by hand: use it, don't build a second one
 BIN="$APP/Contents/MacOS/WhatsAppSync"
 LOGDIR="$HOME/Library/Logs/whatsapp-sync"
 DOMAIN="gui/$(id -u)"

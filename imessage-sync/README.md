@@ -29,7 +29,7 @@ bash imessage-sync/run.sh install
 ```
 
 Then do the one thing only you can do: **System Settings → Privacy & Security → Full Disk Access →
-+ → `~/Applications/iMessage Sync.app`**. Check with `bash imessage-sync/run.sh doctor`, then
++ → `~/Applications/iMessage Sync.app`** (or `/Applications/iMessage Sync.app` if you moved it there). Check with `bash imessage-sync/run.sh doctor`, then
 start the first full run with `bash imessage-sync/run.sh now --media-budget 0`. That run can take
 a while if you have years of photos. Nightly runs are time-boxed to 40 minutes of media work.
 
@@ -97,7 +97,9 @@ archive in Finder.
 **Your Macs** (the page's start screen) is a small map of every Mac: how many messages its Messages and WhatsApp
 apps hold, how complete its copy of the archive is, which Mac adds to the archive, and any messages an app has
 that the archive lacks. Each Mac counts its own and leaves the numbers in `_sync/machines/<Mac>.json`, so a Mac
-appears in full once its viewer has run there.
+appears in full once its viewer has run there. Messages that failed to send are not counted as missing: they never left that Mac.
+
+If you move the helper app between `~/Applications` and `/Applications`, run `run.sh install` again: the jobs start it by its full path.
 
 The results page (`status.html`) shows WhatsApp Sync's numbers too, as of the last time the page was written.
 

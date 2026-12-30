@@ -77,7 +77,8 @@ CONFIG_PATH = SYNC_DIR / "config.json"
 MASTER_DB = STATE_DIR / "archive.db"          # the one writer; local disk, not iCloud
 REQUEST_PATH = STATE_DIR / "request.json"     # run.sh -> launchd job hand-off
 VIEWER_URL = f"http://127.0.0.1:{os.environ.get('IMESSAGE_VIEWER_PORT', '47823')}/"  # imessage_viewer.py
-HELPER_APP = HOME / "Applications/iMessage Sync.app"
+HELPER_APP = next((p for p in (HOME / "Applications/iMessage Sync.app", Path("/Applications/iMessage Sync.app")) if p.exists()),
+                  HOME / "Applications/iMessage Sync.app")
 
 DEFAULT_CONFIG = {
     "primary_host": None,            # set by `install` / `take-over`; other Macs stand by
@@ -782,7 +783,8 @@ def cmd_contribute(args) -> int:
             sync_attachment_rows(snap, con)
             snap.close()
             con.execute("ATTACH DATABASE ? AS arch", (str(work / "archive.db"),))
-            newest = con.execute("SELECT COALESCE(MAX(sent_ns), 0) FROM arch.messages").fetchone()[0]
+            # Send Later messages carry a future date; they don't mean the archive reaches that far.
+            newest = con.execute("SELECT COALESCE(MAX(sent_ns), 0) FROM arch.messages WHERE sent_ns <= ?", (dt_to_apple_ns(now()),)).fetchone()[0]
             with con:
                 # What the archive has, what is newer than it (the primary gets that itself), and the same
                 # message under another id (same second, same direction, same words).

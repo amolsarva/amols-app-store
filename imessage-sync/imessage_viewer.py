@@ -236,7 +236,8 @@ class Archive:
             for r in rows:
                 r["handles"] = sorted(h for h in r["handles"] if h and (h[0] == "+" or "@" in h or h.isdigit()))
                 r["ts"] = r.pop("ns") / self.scale + self.epoch
-            newest = con.execute("SELECT sent_at FROM messages WHERE sent_ns=(SELECT MAX(sent_ns) FROM messages)").fetchone()
+            now = int((time.time() - self.epoch) * self.scale)      # a Send Later message has a future date: not "up to"
+            newest = con.execute("SELECT sent_at FROM messages WHERE sent_ns=(SELECT MAX(sent_ns) FROM messages WHERE sent_ns<=?)", (now,)).fetchone()
             self.list_val = {"conversations": rows, "newest": newest[0] if newest else None}
             self.list_key = key
             return self.list_val
@@ -387,6 +388,17 @@ def _name(host) -> str:
     return str(host or "").split(":")[0].split(".")[0]
 
 
+def this_host() -> str:
+    """The name the syncs use. gethostname() changes with the network, which made one Mac show up as two."""
+    try:
+        out = subprocess.run(["scutil", "--get", "LocalHostName"], capture_output=True, text=True, timeout=5).stdout.strip()
+        if out:
+            return _name(out)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return _name(socket.gethostname())
+
+
 class Machines:
     """How many messages each Mac holds. A Mac can only count its own, so each one leaves a small report in the
     shared folder. A Mac that hasn't reported yet is filled in from the syncs' own status files."""
@@ -397,7 +409,7 @@ class Machines:
 
     @staticmethod
     def count_here() -> dict:
-        out = {"host": _name(socket.gethostname()), "at": time.strftime("%Y-%m-%dT%H:%M:%S"), "apps": {}}
+        out = {"host": this_host(), "at": time.strftime("%Y-%m-%dT%H:%M:%S"), "apps": {}}
         for app, a in APPS.items():
             r = out["apps"][app] = {}
             try:
@@ -405,8 +417,11 @@ class Machines:
                 con = _ro(db)
                 try:
                     if app == "imessage":
-                        r["copy"], r["newest"], edge = con.execute(
-                            "SELECT COUNT(*), MAX(sent_at), MAX(sent_ns) FROM messages WHERE reaction IS NULL").fetchone()
+                        # A message can carry a future date (Send Later); it must not count as the newest one archived.
+                        now = int((time.time() - APPLE_EPOCH) * 1e9)
+                        r["copy"] = con.execute("SELECT COUNT(*) FROM messages WHERE reaction IS NULL").fetchone()[0]
+                        r["newest"], edge = con.execute(
+                            "SELECT MAX(sent_at), MAX(sent_ns) FROM messages WHERE reaction IS NULL AND sent_ns<=?", (now,)).fetchone()
                         have = {g for g, in con.execute("SELECT guid FROM messages")}
                     else:
                         r["copy"], r["newest"] = con.execute("SELECT COUNT(*), MAX(sent_at) FROM messages").fetchone()
@@ -427,12 +442,13 @@ class Machines:
                     continue
                 con = _ro(CHAT_DB)
                 try:
-                    rows = con.execute("SELECT guid, date FROM message WHERE associated_message_type=0 AND item_type=0 AND date>0").fetchall()
+                    rows = con.execute("SELECT guid, date, is_from_me=1 AND is_sent=0 AND error<>0 FROM message "
+                                       "WHERE associated_message_type=0 AND item_type=0 AND date>0").fetchall()
                 finally:
                     con.close()
                 r["app"] = len(rows)
                 if have is not None:
-                    away = [d for g, d in rows if g not in have]
+                    away = [d for g, d, failed in rows if g not in have and not failed]   # a failed send never leaves this Mac
                     old = sorted(d for d in away if d <= (edge or 0))     # should be in the archive by now, and isn't
                     r["waiting"] = len(away) - len(old)                   # arrived since the last nightly run
                     r["missing"] = len(old)
@@ -487,7 +503,7 @@ class Machines:
                     macs[r["host"].lower()] = r
         except OSError:
             pass
-        here = _name(socket.gethostname())
+        here = this_host()
         if self.mine:
             macs[here.lower()] = self.mine
         roles = {"imessage": _name(ist.get("primary")), "whatsapp": _name(wst.get("primary"))}
