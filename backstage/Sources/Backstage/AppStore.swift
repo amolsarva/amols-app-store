@@ -32,6 +32,10 @@ struct StoreApp: Codable, Identifiable, Hashable {
     var entry: String?
     var featured: Bool?
     var isNew: Bool?
+    // Mac apps only (kind "mac-app"): what MacApps.swift needs to install and update them.
+    var version: String?
+    var bundleId: String?
+    var sha256: String?
 
     var appKind: StoreKind { StoreKind(rawValue: kind) ?? .mac }
     var macScriptsRoot: String { Scanner.documents + "/root/mac-scripts" }
@@ -52,20 +56,21 @@ struct StoreApp: Codable, Identifiable, Hashable {
 }
 
 enum StoreKind: String, CaseIterable, Identifiable {
-    case mac = "mac-script", chrome = "chrome-extension", web = "web-app"
+    case app = "mac-app", mac = "mac-script", chrome = "chrome-extension", web = "web-app"
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .mac: return "Mac apps & scripts"
+        case .app: return "Mac apps"
+        case .mac: return "Mac scripts & tools"
         case .chrome: return "Chrome extensions"
         case .web: return "Web apps"
         }
     }
     var short: String {
-        switch self { case .mac: return "Mac"; case .chrome: return "Chrome"; case .web: return "Web" }
+        switch self { case .app: return "Apps"; case .mac: return "Scripts"; case .chrome: return "Chrome"; case .web: return "Web" }
     }
     var symbol: String {
-        switch self { case .mac: return "macwindow"; case .chrome: return "puzzlepiece.extension"; case .web: return "globe" }
+        switch self { case .app: return "macwindow"; case .mac: return "terminal"; case .chrome: return "puzzlepiece.extension"; case .web: return "globe" }
     }
 }
 
@@ -78,32 +83,55 @@ struct StoreFeed: Codable {
 
 @MainActor
 final class AppCatalog: ObservableObject {
-    @Published var apps: [StoreApp] = []
+    @Published var apps: [StoreApp] = [] { didSet { MacApps.shared.apps = apps.filter { $0.appKind == .app } } }
     @Published var source = ""
     @Published var loading = false
     @Published var error: String?
 
     static var localFeedPath: String { Scanner.documents + "/root/mac-scripts/supporting-files/catalog/store.json" }
 
-    init() { load() }
+    private var timer: Timer?
+
+    init() {
+        load()
+        // New versions of the Mac apps show up without reopening Backstage.
+        timer = Timer.scheduledTimer(withTimeInterval: Updater.interval, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in self?.load() }
+        }
+    }
+
+    /// `base`, with each Mac app taken from whichever feed knows its newer version. The iCloud copy can lag
+    /// behind the website (not synced yet) and the other way round (not released yet).
+    static func newest(_ base: [StoreApp], _ other: [StoreApp]) -> [StoreApp] {
+        base.map { a in
+            guard let b = other.first(where: { $0.id == a.id }), let v = b.version,
+                  a.version.map({ AppVersion.compare($0, v) < 0 }) ?? true else { return a }
+            return b
+        }
+    }
+
+    static func localFeed() -> StoreFeed? {
+        FileManager.default.contents(atPath: localFeedPath).flatMap { try? JSONDecoder().decode(StoreFeed.self, from: $0) }
+    }
 
     func load(forceWeb: Bool = false) {
-        if !forceWeb, let data = FileManager.default.contents(atPath: Self.localFeedPath),
-           let feed = try? JSONDecoder().decode(StoreFeed.self, from: data) {
-            apps = feed.apps
+        let local = Self.localFeed()
+        let useLocal = !forceWeb && local != nil
+        if useLocal, let local {
+            apps = local.apps
             source = "Your iCloud copy of mac-scripts"
             error = nil
-            return
-        }
-        loading = true
+        } else { loading = true }
         var req = URLRequest(url: AppStoreBrand.feed, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         req.setValue("Backstage", forHTTPHeaderField: "User-Agent")
         URLSession.shared.dataTask(with: req) { data, _, err in
             let feed = data.flatMap { try? JSONDecoder().decode(StoreFeed.self, from: $0) }
             Task { @MainActor in
                 self.loading = false
-                if let feed {
-                    self.apps = feed.apps
+                if useLocal {   // the list stays the local one; only newer app versions come from the web
+                    if let feed { self.apps = Self.newest(self.apps, feed.apps) }
+                } else if let feed {
+                    self.apps = Self.newest(feed.apps, local?.apps ?? [])
                     self.source = "amolsarva.com"
                     self.error = nil
                 } else {
@@ -122,9 +150,12 @@ struct AppStoreView: View {
     @EnvironmentObject var catalog: AppCatalog
     @EnvironmentObject var store: JobStore
     @StateObject private var browser = WebPane()
-    @State private var selectedID: String? = nil
+    @State private var selectedID: String?
     @State private var filter: StoreKind? = nil
     @State private var search = ""
+
+    /// `start`: the app to open on, when it was picked in the sidebar.
+    init(start: String? = nil) { _selectedID = State(initialValue: start) }
 
     var shown: [StoreApp] {
         catalog.apps.filter { a in
@@ -195,7 +226,9 @@ struct AppStoreView: View {
             }
             .frame(minWidth: 460, maxWidth: .infinity)
         }
-        .onAppear { if browser.url == nil { browser.load(AppStoreBrand.site) } }
+        .onAppear {
+            if browser.url == nil { browser.load(selectedID.flatMap { catalog.app($0)?.browseURL } ?? AppStoreBrand.site) }
+        }
         .onChange(of: selectedID) { _, id in
             if let id, let url = catalog.app(id)?.browseURL { browser.load(url) }
         }
@@ -218,6 +251,7 @@ struct StoreRow: View {
                     Text(app.name).lineLimit(1)
                     if app.isNew == true { Badge(text: "NEW", color: .green) }
                     if added { Badge(text: "ADDED", color: .blue) }
+                    if app.appKind == .app { MacAppBadge(app: app) }
                 }
                 Text(app.summary).font(.caption).foregroundStyle(.secondary).lineLimit(2)
             }
@@ -245,7 +279,7 @@ struct StoreWelcomeHeader: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(AppStoreBrand.name).font(.title.bold())
                 Text(AppStoreBrand.tagline).foregroundStyle(.secondary)
-                Text("Pick an app on the left. Mac tools can be added to Backstage and run from here; Chrome extensions and web apps open in the browser below.")
+                Text("Pick an app on the left. Mac apps install and update from here; scripts can be added to Backstage and run from here; Chrome extensions and web apps open in the browser below.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
@@ -277,6 +311,7 @@ struct StoreAppHeader: View {
                 Spacer()
             }
             HStack(spacing: 8) { actions }
+            if app.appKind == .app { MacAppStatus(app: app) }
             if let hint { Text(hint).font(.caption).foregroundStyle(.secondary) }
         }
         .padding(14)
@@ -284,6 +319,8 @@ struct StoreAppHeader: View {
 
     @ViewBuilder var actions: some View {
         switch app.appKind {
+        case .app:
+            MacAppActions(app: app)
         case .mac:
             if let path = app.localEntry {
                 if added {
@@ -323,7 +360,7 @@ struct StoreAppHeader: View {
             return app.localEntry == nil ? "Downloads the script. First run: right-click it ▸ Open, once." : nil
         case .chrome:
             return "Install: in Chrome's extensions page turn on Developer mode, click Load unpacked, and pick the \(app.localFolder == nil ? "unzipped " : "")folder."
-        case .web:
+        case .app, .web:
             return nil
         }
     }
@@ -372,11 +409,11 @@ final class WebPane: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
         web.uiDelegate = self
         web.allowsBackForwardNavigationGestures = true
         observers = [
-            web.observe(\.url) { [weak self] w, _ in Task { @MainActor in self?.url = w.url } },
-            web.observe(\.title) { [weak self] w, _ in Task { @MainActor in self?.title = w.title ?? "" } },
-            web.observe(\.canGoBack) { [weak self] w, _ in Task { @MainActor in self?.canGoBack = w.canGoBack } },
-            web.observe(\.canGoForward) { [weak self] w, _ in Task { @MainActor in self?.canGoForward = w.canGoForward } },
-            web.observe(\.isLoading) { [weak self] w, _ in Task { @MainActor in self?.isLoading = w.isLoading } },
+            web.observe(\.url) { [weak self] w, _ in Task { @MainActor [weak self] in self?.url = w.url } },
+            web.observe(\.title) { [weak self] w, _ in Task { @MainActor [weak self] in self?.title = w.title ?? "" } },
+            web.observe(\.canGoBack) { [weak self] w, _ in Task { @MainActor [weak self] in self?.canGoBack = w.canGoBack } },
+            web.observe(\.canGoForward) { [weak self] w, _ in Task { @MainActor [weak self] in self?.canGoForward = w.canGoForward } },
+            web.observe(\.isLoading) { [weak self] w, _ in Task { @MainActor [weak self] in self?.isLoading = w.isLoading } },
         ]
     }
 

@@ -13,8 +13,8 @@
     "automation"
   ],
   "color": "linear-gradient(135deg, #111827, #6b7280)",
-  "summary": "The Mac app for Amol's Mac App Store: browse and get every app (Mac tools, Chrome extensions, web apps) with a built-in browser, then run your scripts and keep every background job healthy from the menu bar.",
-  "story": "Backstage is the store, on your Mac. Pick a Mac tool and add it with one click, open a Chrome extension or web app right in the built-in browser, then run everything with live output and history. Behind the counter it still lists every background job, explains it, spots crash loops and missing scripts, and repairs them.",
+  "summary": "Run favorite scripts, see which background jobs need attention, and browse Mac apps from one workspace.",
+  "story": "Home brings favorite scripts and job issues together. Browse scripts by topic, inspect background jobs, run recipes, and manage apps and updates from dedicated views.",
   "launcher": {
     "entry": "build.sh",
     "short": "Amol's Mac App Store, as a Mac app",
@@ -55,5 +55,7 @@
     }
   ],
   "store_path": "backstage/",
-  "added": "2026-09-24"
+  "added": "2026-09-24",
+  "downloadUrl": "https://amolsarva.com/downloads/backstage/Backstage-2.0.dmg",
+  "getLabel": "Download Backstage"
 }

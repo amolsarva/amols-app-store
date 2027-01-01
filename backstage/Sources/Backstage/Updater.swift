@@ -43,7 +43,7 @@ final class Updater: ObservableObject {
         // First check shortly after launch, then every few hours while running.
         Task { try? await Task.sleep(nanoseconds: 20_000_000_000); self.check(manual: false) }
         timer = Timer.scheduledTimer(withTimeInterval: Self.interval, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.check(manual: false) }
+            Task { @MainActor [weak self] in self?.check(manual: false) }
         }
     }
 
@@ -136,7 +136,10 @@ final class Updater: ObservableObject {
             p.waitUntilExit()
             let out = String(decoding: data, as: UTF8.self)
             guard p.terminationStatus == 0 else {
-                throw UpdateError(errorDescription: "exit \(p.terminationStatus): " + out.split(separator: "\n").suffix(3).joined(separator: " | "))
+                let lines = out.split(separator: "\n")
+                let errors = lines.filter { $0.contains("error:") }   // the compiler's own message, not the code it quotes
+                throw UpdateError(errorDescription: "exit \(p.terminationStatus): "
+                    + (errors.isEmpty ? lines.suffix(3) : errors.prefix(2)).joined(separator: " | "))
             }
             return out
         }.value

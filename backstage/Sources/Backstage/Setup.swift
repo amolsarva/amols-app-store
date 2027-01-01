@@ -130,6 +130,19 @@ extension JobStore {
         case "url":
             if let u = URL(string: f.value) { NSWorkspace.shared.open(u) }
             setupOutput = "Opened \(f.value). Install it, then press Check again."
+        case "store":   // one of Amol's Mac apps, by its id in the store
+            guard let app = MacApps.shared.apps.first(where: { $0.id == f.value }) else {
+                setupOutput = "“\(f.value)” isn't in the store yet. Press Check for updates, then try again."
+                return
+            }
+            setupBusy = item.id
+            setupOutput = "Installing \(app.name)…\n"
+            Task {
+                let problem = await MacApps.shared.install(app)
+                self.setupOutput += problem ?? "Installed \(app.name) \(app.version ?? "")."
+                self.setupBusy = nil
+                self.checkSetup()
+            }
         case "note":
             setupOutput = f.value
         case "terminal":

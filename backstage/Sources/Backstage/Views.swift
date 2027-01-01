@@ -15,6 +15,8 @@ func relative(_ d: Date?) -> String {
 
 enum Selection: Hashable {
     case store
+    case app(String)   // one of my Mac apps, by its store id
+    case scripts, jobs, maintenance
     case overview
     case setup
     case discover
@@ -29,102 +31,76 @@ enum Selection: Hashable {
 struct DashboardView: View {
     @EnvironmentObject var store: JobStore
     @EnvironmentObject var catalog: AppCatalog
-    /// Topics the user opened or closed. Untouched ones are open when they hold a favorite.
-    @State private var topicOpen = UserDefaults.standard.dictionary(forKey: "sidebarTopics") as? [String: Bool] ?? [:]
-    @State private var selection: Selection? = UserDefaults.standard.bool(forKey: "setupSeen") ? .store : .setup
+    @State private var selection: Selection? = .overview
     @State private var search = ""
 
-    var filteredJobs: [Job] {
-        store.visibleJobs.filter {
-            search.isEmpty || $0.displayName.localizedCaseInsensitiveContains(search)
-                || $0.program.joined(separator: " ").localizedCaseInsensitiveContains(search)
-        }
-    }
-
-    var filteredScripts: [ScriptItem] {
-        store.trackedScripts.filter {
-            search.isEmpty || $0.displayName.localizedCaseInsensitiveContains(search)
-                || $0.path.localizedCaseInsensitiveContains(search)
-                || $0.summary.localizedCaseInsensitiveContains(search)
-        }
-    }
-
-    func isOpen(_ g: TopicGroup) -> Bool {
-        !search.isEmpty || (topicOpen[g.name] ?? g.hasFavorite)
-    }
-
-    func setOpen(_ topic: String, _ open: Bool) {
-        topicOpen[topic] = open
-        UserDefaults.standard.set(topicOpen, forKey: "sidebarTopics")
-    }
-
-    /// Open the topic that holds this script, so a page opened from elsewhere is also visible in the sidebar.
-    func reveal(_ path: String) {
-        if let g = Topic.groups(store.trackedScripts, catalog: catalog.apps)
-            .first(where: { g in g.items.contains { $0.path == path } }) {
-            setOpen(g.name, true)
-        }
-    }
-
-    @ViewBuilder var scriptSections: some View {
-        if filteredScripts.isEmpty {
-            Section("My scripts") {
-                Text(search.isEmpty ? "None yet — use “Find scripts on this Mac”." : "No scripts match.")
-                    .font(.caption).foregroundStyle(.secondary)
+    private var destination: Binding<Selection?> {
+        Binding(get: {
+            switch selection {
+            case .script, .discover: return .scripts
+            case .job: return .jobs
+            case .recipe: return .recipes
+            case .app: return .store
+            default: return selection
             }
-        }
-        ForEach(Topic.groups(filteredScripts, catalog: catalog.apps)) { g in
-            Section {
-                if isOpen(g) {
-                    ForEach(g.items) { s in
-                        ScriptRow(item: s).tag(Selection.script(s.path))
-                    }
-                }
-            } header: {
-                TopicHeader(group: g, open: isOpen(g)) { setOpen(g.name, !isOpen(g)) }
-            }
-            .collapsible(false)  // our own arrow does this; macOS would add a second one on hover
-        }
+        }, set: { selection = $0 })
     }
 
     var body: some View {
         NavigationSplitView {
-            List(selection: $selection) {
-                Label("App Store", systemImage: "bag").tag(Selection.store)
-                Label("Overview", systemImage: "square.grid.2x2").tag(Selection.overview)
-                Label(store.missingRequiredCount > 0 ? "New Mac setup (\(store.missingRequiredCount) to do)" : "New Mac setup",
-                      systemImage: "checklist").tag(Selection.setup)
-                Label("Find scripts on this Mac", systemImage: "magnifyingglass").tag(Selection.discover)
-                Label("Recipes", systemImage: "list.bullet.clipboard").tag(Selection.recipes)
-
-                scriptSections
-
-                ForEach(JobSource.allCases, id: \.self) { source in
-                    let items = filteredJobs.filter { $0.source == source }
-                    if !items.isEmpty {
-                        Section(source.rawValue) {
-                            ForEach(items) { job in JobRow(job: job).tag(Selection.job(job.id)) }
-                        }
-                    }
+            List(selection: destination) {
+                Label("Home", systemImage: "house").tag(Selection.overview)
+                Section("Workspace") {
+                    Label("Scripts", systemImage: "terminal").tag(Selection.scripts)
+                    Label("Recipes", systemImage: "list.bullet.clipboard").tag(Selection.recipes)
+                    Label("Background jobs", systemImage: "waveform.path.ecg").tag(Selection.jobs)
+                }
+                Section("Manage") {
+                    Label("App Store", systemImage: "bag").tag(Selection.store)
+                    Label("Mac setup", systemImage: "checklist").tag(Selection.setup)
+                    Label("Updates", systemImage: "arrow.down.circle").tag(Selection.maintenance)
                 }
             }
-            .searchable(text: $search, placement: .sidebar)
-            .safeAreaInset(edge: .top) { BrandHeader() }
-            .navigationSplitViewColumnWidth(min: 280, ideal: 330)
-            .safeAreaInset(edge: .bottom) {
-                VStack(alignment: .leading, spacing: 4) {
-                    UpdateBar()
-                    Toggle("Show vendor & system jobs", isOn: $store.showVendor)
-                    Text(store.scanning ? "Scanning…" : "Jobs scanned \(relative(store.lastScan))")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                .padding(10)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.bar)
-            }
+            .listStyle(.sidebar)
+            .navigationTitle("Backstage")
+            .navigationSplitViewColumnWidth(min: 175, ideal: 200, max: 260)
         } detail: {
             switch selection {
+            case .maintenance:
+                Form {
+                    Section("Mac apps") { MacUpdateSummary() }
+                    Section("Backstage") { UpdateBar() }
+                }.formStyle(.grouped).navigationTitle("Updates")
+            case .scripts:
+                List {
+                    ForEach(Topic.groups(store.trackedScripts.filter {
+                        search.isEmpty || [$0.displayName, $0.path, $0.summary].contains { $0.localizedCaseInsensitiveContains(search) }
+                    }, catalog: catalog.apps)) { group in
+                        Section(group.name) {
+                            ForEach(group.items) { item in
+                                Button { selection = .script(item.path) } label: { ScriptRow(item: item) }.buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }.searchable(text: $search, prompt: "Search scripts")
+                .navigationTitle("Scripts")
+                .toolbar { Button("Find scripts on this Mac") { selection = .discover; store.discover() } }
+            case .jobs:
+                List {
+                    Toggle("Include vendor and system jobs", isOn: $store.showVendor)
+                    ForEach(JobSource.allCases, id: \.self) { source in
+                        let jobs = store.visibleJobs.filter { $0.source == source && (search.isEmpty || $0.displayName.localizedCaseInsensitiveContains(search) || $0.program.joined(separator: " ").localizedCaseInsensitiveContains(search)) }
+                        if !jobs.isEmpty {
+                            Section(source.rawValue) {
+                                ForEach(jobs) { job in
+                                    Button { selection = .job(job.id) } label: { JobRow(job: job) }.buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
+                }.searchable(text: $search, prompt: "Search jobs").navigationTitle("Background jobs")
             case .store: AppStoreView()
+            case .app(let id): AppStoreView(start: id).id(id)
             case .setup: SetupView(select: { selection = $0 })
             case .discover: DiscoverView()
             case .recipes: RecipesListView(select: { selection = $0 })
@@ -145,34 +121,31 @@ struct DashboardView: View {
         }
         .toolbar {
             ToolbarItemGroup {
-                Button { selection = .discover; store.discover() } label: { Label("Find scripts", systemImage: "magnifyingglass") }
-                    .help("Scan this Mac for scripts")
+                if let parent = destination.wrappedValue, parent != selection {
+                    Button { selection = parent } label: { Label("Back to collection", systemImage: "chevron.left") }
+                }
                 Button { store.refresh(); store.rebuildScripts() } label: { Label("Refresh", systemImage: "arrow.clockwise") }
                     .help("Rescan background jobs and reload scripts")
             }
         }
-        .frame(minWidth: 1100, minHeight: 640)
+        .onChange(of: selection) { _, _ in search = "" }
+        .frame(minWidth: 900, minHeight: 640)
         .task { store.rebuildScripts() }  // the first load at launch can miss slow iCloud reads
         .onReceive(store.$pendingSelection.compactMap { $0 }) { sel in
-            if case .script(let path) = sel { reveal(path) }
             selection = sel
             store.pendingSelection = nil
         }
     }
 }
 
-/// Sidebar header: Backstage is the Mac app for Amol's Mac App Store.
-struct BrandHeader: View {
+private struct MacUpdateSummary: View {
+    @ObservedObject private var mac = MacApps.shared
     var body: some View {
-        HStack(spacing: 8) {
-            Text("🎛️").font(.title2)
-            VStack(alignment: .leading, spacing: 0) {
-                Text("Backstage").font(.headline)
-                Text(AppStoreBrand.name).font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer()
+        if mac.updates.isEmpty {
+            Label("No app updates listed", systemImage: "checkmark.circle")
+        } else {
+            MacAppUpdateBar()
         }
-        .padding(.horizontal, 12).padding(.top, 6).padding(.bottom, 2)
     }
 }
 
@@ -202,7 +175,7 @@ struct OverviewView: View {
         let mine = store.jobs.filter { !$0.isVendor }
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("Command center").font(.largeTitle.bold())
+                Text("Home").font(.largeTitle.bold())
                 if store.missingRequiredCount > 0 {
                     Button { select(.setup) } label: {
                         HStack {
@@ -215,25 +188,25 @@ struct OverviewView: View {
                         .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
                     }.buttonStyle(.plain)
                 }
+                let problems = mine.filter { $0.health == .warning || $0.health == .broken }
                 HStack(spacing: 12) {
-                    StatTile(title: "Scripts", value: "\(store.trackedScripts.count)", color: .primary)
-                    StatTile(title: "Background jobs", value: "\(mine.count)", color: .primary)
-                    StatTile(title: "Broken", value: "\(mine.filter { $0.health == .broken }.count)", color: .red)
-                    StatTile(title: "Need attention", value: "\(mine.filter { $0.health == .warning }.count)", color: .orange)
-                }
-
-                if !store.trackedScripts.isEmpty {
-                    Text("Scripts").font(.headline)
-                    ForEach(store.trackedScripts.prefix(12)) { s in
-                        Button { select(.script(s.path)) } label: {
-                            OverviewScriptRow(item: s)
-                        }.buttonStyle(.plain)
-                        Divider()
+                    Button { select(.scripts) } label: {
+                        StatTile(title: "Scripts", symbol: "terminal", value: "\(store.trackedScripts.count)", color: .indigo)
                     }
-                }
+                    Button { select(.jobs) } label: {
+                        StatTile(title: "Background jobs", symbol: "waveform.path.ecg", value: "\(mine.count)", color: .teal)
+                    }
+                    Button { select(.recipes) } label: {
+                        StatTile(title: "Recipes", symbol: "list.bullet.clipboard", value: "\(store.recipes.count)", color: .orange)
+                    }
+                }.buttonStyle(.plain)
 
-                Text("Background jobs, problems first").font(.headline).padding(.top, 8)
-                ForEach(mine.sorted { $0.health > $1.health }) { job in
+                Text("Needs attention").font(.title2.weight(.semibold))
+                if problems.isEmpty {
+                    Label(store.scanning || store.lastScan == nil ? "Checking background jobs…" : "Your background jobs have no reported issues", systemImage: "heart.text.square")
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(problems.sorted { $0.health > $1.health }.prefix(4)) { job in
                     Button { select(.job(job.id)) } label: {
                         HStack(alignment: .top) {
                             HealthDot(health: job.health)
@@ -249,6 +222,17 @@ struct OverviewView: View {
                     }.buttonStyle(.plain)
                     Divider()
                 }
+                if problems.count > 4 {
+                    Button("View all background jobs") { select(.jobs) }
+                }
+                let favorites = store.trackedScripts.filter { $0.entry?.favorite == true }
+                if !favorites.isEmpty {
+                    Text("Favorite scripts").font(.title2.weight(.semibold))
+                    ForEach(favorites) { item in
+                        Button { select(.script(item.path)) } label: { OverviewScriptRow(item: item) }.buttonStyle(.plain)
+                        Divider()
+                    }
+                }
             }
             .padding(24)
         }
@@ -257,16 +241,26 @@ struct OverviewView: View {
 
 struct StatTile: View {
     let title: String
+    let symbol: String
     let value: String
     let color: Color
     var body: some View {
-        VStack(alignment: .leading) {
-            Text(value).font(.system(size: 28, weight: .semibold, design: .rounded)).foregroundStyle(color)
-            Text(title).font(.caption).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Image(systemName: symbol).foregroundStyle(color)
+                Spacer()
+                Image(systemName: "arrow.up.right").font(.caption).foregroundStyle(.secondary)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(value).font(.system(size: 32, weight: .medium, design: .rounded)).monospacedDigit()
+                Text(title).font(.headline)
+            }
         }
+        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+        .background(.background, in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(color.opacity(0.22)))
+        .contentShape(Rectangle())
     }
 }
 
@@ -854,6 +848,7 @@ struct SetupRow: View {
 
 struct UpdateBar: View {
     @EnvironmentObject var updater: Updater
+    @EnvironmentObject var catalog: AppCatalog
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -880,7 +875,7 @@ struct UpdateBar: View {
                 Text(updater.status).font(.caption2).foregroundStyle(.secondary).lineLimit(3)
             }
             HStack {
-                Button("Check for updates") { updater.check(manual: true) }
+                Button("Check for updates") { updater.check(manual: true); catalog.load() }
                     .controlSize(.small).disabled(updater.busy)
                 Toggle("Auto", isOn: $updater.autoCheck).toggleStyle(.checkbox).controlSize(.small)
                     .help("Check in the background every few hours")

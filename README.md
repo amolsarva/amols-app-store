@@ -119,7 +119,7 @@ Careful one-by-one outreach. Dry-run first, every recipient reviewed. Separate f
 |------|--------------|
 | 🖥️ **[Always-On](./always-on/)** | Turns a Mac into an unattended agent server: never sleeps, reboots after power loss, auto-logs in, keeps Claude Code and Codex running in tmux. |
 | 🧠 **[Amol's Mac Memory Optimizer](./memory-optimizer/)** 🆕 | Explains why a Mac keeps running out of RAM and disk (swap, leaks, memory kills, noisy background jobs, beta leftovers) and moves safe caches to the Trash. |
-| 🎛️ **[Backstage](./backstage/)** | The Mac app for Amol's Mac App Store: browse and get every app (Mac tools, Chrome extensions, web apps) with a built-in browser, then run your scripts and keep every background job healthy from the menu bar. |
+| 🎛️ **[Backstage](./backstage/)** | Run favorite scripts, see which background jobs need attention, and browse Mac apps from one workspace. |
 | 🔥 **[CPU Guard](./cpu-guard/)** | Stops known noisy macOS background processes after sustained high CPU, with quiet action-only notifications. |
 | 🔏 **[git-privacy](./git-privacy/)** | Keep code on GitHub and personal notes on your Macs: anything git ignores stays in your iCloud-synced folders and is blocked from ever being pushed. |
 | ↻ **[GitHub Autopush](./github-autopush/)** | Keeps local repos moving to GitHub with readable commits and a background LaunchAgent. |

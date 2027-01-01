@@ -309,7 +309,7 @@ final class RecipeRunner: ObservableObject {
             let data = h.availableData
             guard !data.isEmpty else { return }
             let chunk = String(decoding: data, as: UTF8.self)
-            Task { @MainActor in self?.append(chunk) }
+            Task { @MainActor [weak self] in self?.append(chunk) }
         }
         return await withCheckedContinuation { c in
             process = p

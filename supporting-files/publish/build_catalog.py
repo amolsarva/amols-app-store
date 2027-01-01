@@ -24,7 +24,9 @@ Usage:
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -33,6 +35,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 SF = REPO / "supporting-files"
+SITE = Path(os.environ.get("SITE_REPO", REPO.parent / "amolsarva.com"))
 CATALOG_DIR = SF / "catalog"
 STORE = SF / "scripts.html"
 README = REPO / "README.md"
@@ -76,6 +79,38 @@ def load_tools() -> list[dict]:
         added = t.get("added")
         t["_new"] = bool(added and (today - dt.date.fromisoformat(added)).days <= NEW_DAYS)
     return tools
+
+
+# ── Mac apps (kind: mac-app in external.json) ────────────────────────────────
+def dmg_version(name: str) -> str:
+    m = re.search(r"-(\d+(?:\.\d+)*)\.dmg$", name)
+    return m.group(1) if m else ""
+
+
+def version_key(v: str) -> tuple:
+    return tuple(int(x) for x in v.split(".")) if v else ()
+
+
+def sync_mac_apps() -> None:
+    """Point each Mac app at the newest DMG in the website repo and record its checksum, which Backstage
+    verifies before installing. So publishing an app is: put its DMG in amolsarva.com/downloads/<id>/."""
+    path = CATALOG_DIR / "external.json"
+    old = text = path.read_text(encoding="utf-8")
+    for t in json.loads(text):
+        if t.get("kind") != "mac-app":
+            continue
+        listed = t["downloadUrl"].rsplit("/", 1)[1]
+        dmgs = [p for p in (SITE / "downloads" / t["id"]).glob(f"{t['name']}-*.dmg") if dmg_version(p.name)]
+        newest = max(dmgs, key=lambda p: version_key(dmg_version(p.name)), default=None)
+        if not newest or version_key(dmg_version(newest.name)) < version_key(dmg_version(listed)):
+            continue   # no website repo here, or it is behind: keep what is listed
+        sha = hashlib.sha256(newest.read_bytes()).hexdigest()
+        if newest.name != listed:
+            print(f"{t['name']}: {dmg_version(listed)} → {dmg_version(newest.name)}")
+            text = text.replace(t["downloadUrl"], t["downloadUrl"].replace(listed, newest.name))
+        text = text.replace(t["sha256"], sha)
+    if text != old:
+        path.write_text(text, encoding="utf-8")
 
 
 def public(tools):
@@ -170,7 +205,7 @@ def store_feed(tools) -> dict:
         own_repo = kind == "external-repo"   # Mac tools that live in their own repos (nested in mac-scripts)
         if own_repo:
             kind = "mac-script"
-        if kind not in ("mac-script", "chrome-extension", "web-app"):
+        if kind not in ("mac-app", "mac-script", "chrome-extension", "web-app"):
             kind = "web-app" if not t.get("_tracked") else "mac-script"
         slug, path = a["slug"], a["path"]
         info = a.get("repoUrl") or a.get("liveUrl") or f"{STORE_REPO_URL}/tree/main/{slug}"
@@ -200,6 +235,8 @@ def store_feed(tools) -> dict:
             item["featured"] = True
         if a.get("isNew"):
             item["isNew"] = True
+        if kind == "mac-app":   # lets Backstage install and update it
+            item.update(version=dmg_version(get), bundleId=t["bundleId"], sha256=t["sha256"])
         items.append(item)
     return {"title": "Amol's Mac App Store", "site": LIVE_URL, "repo": STORE_REPO_URL, "apps": items}
 
@@ -357,6 +394,8 @@ def gitignore_private_tools(tools) -> list[str]:
 
 
 def main() -> int:
+    if len(sys.argv) == 1:
+        sync_mac_apps()
     tools = load_tools()
     if "--check" in sys.argv:
         return check(tools)
